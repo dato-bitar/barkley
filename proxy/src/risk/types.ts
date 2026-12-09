@@ -30,6 +30,8 @@ export interface PoolAttributes {
    * Price change and market cap in a pool always describe its BASE token.
    */
   base_token_address?: string | null
+  /** Added by our client from `relationships.quote_token`. */
+  quote_token_address?: string | null
   name: string
   pool_created_at: string | null
   /** Price of the token we queried, regardless of whether it is the pool's base or quote token. */

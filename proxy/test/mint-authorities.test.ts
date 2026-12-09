@@ -1,0 +1,100 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createCoinGeckoClient } from '../src/coingecko/client'
+import { handleToken } from '../src/handlers'
+import {
+  createMintAuthorityReader,
+  withChainAuthorities,
+  withMintAuthorityFallback,
+} from '../src/solana/mint-authorities'
+import type { TokenInfoAttributes } from '../src/risk/types'
+import bonkInfo from './fixtures/bonk-info.json'
+import bonkPools from './fixtures/bonk-pools.json'
+
+const PYUSD = '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo'
+const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
+const RPC = 'https://rpc.test'
+
+function rpcAnswer(owner: string, mintAuthority: string | null, freezeAuthority: string | null) {
+  return { result: { value: { owner, data: { parsed: { type: 'mint', info: { mintAuthority, freezeAuthority } } } } } }
+}
+
+function reader(answer: unknown, status = 200) {
+  const fetchFn = vi.fn(async () => new Response(JSON.stringify(answer), { status }))
+  return {
+    fetchFn,
+    read: createMintAuthorityReader({ fetch: fetchFn as unknown as typeof fetch, rpcUrl: RPC, cache: new Map() }),
+  }
+}
+
+const unknownInfo = {
+  ...(bonkInfo.data.attributes as TokenInfoAttributes),
+  mint_authority: null,
+  freeze_authority: null,
+}
+
+describe('mint authorities from the chain', () => {
+  it('reads active authorities of a Token-2022 mint (PYUSD)', async () => {
+    const { read, fetchFn } = reader(rpcAnswer(TOKEN_2022, 'DRXA1H9SjZPyPCEeuAWpfwk8GqVW6dZsKFAtdfpFwApX', 'freezer'))
+    expect(await read(PYUSD)).toEqual({ mintAuthority: true, freezeAuthority: true })
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe(RPC)
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      method: 'getAccountInfo',
+      params: [PYUSD, { encoding: 'jsonParsed' }],
+    })
+  })
+
+  it('reads disabled authorities as false', async () => {
+    const { read } = reader(rpcAnswer('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', null, null))
+    expect(await read(PYUSD)).toEqual({ mintAuthority: false, freezeAuthority: false })
+  })
+
+  it('rejects accounts that are not token mints', async () => {
+    expect(await reader(rpcAnswer('11111111111111111111111111111111', null, null)).read(PYUSD)).toBeNull()
+    expect(await reader({ result: { value: null } }).read(PYUSD)).toBeNull()
+  })
+
+  it('returns null on RPC outages and does not cache them', async () => {
+    const { read, fetchFn } = reader({}, 429)
+    expect(await read(PYUSD)).toBeNull()
+    await read(PYUSD)
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('caches successful lookups', async () => {
+    const { read, fetchFn } = reader(rpcAnswer(TOKEN_2022, null, null))
+    await read(PYUSD)
+    await read(PYUSD)
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('fills only missing fields and never overrides CoinGecko', async () => {
+    const read = vi.fn(async () => ({ mintAuthority: true, freezeAuthority: true }))
+    const partly = await withChainAuthorities({ ...unknownInfo, mint_authority: 'no' }, read)
+    expect(partly).toMatchObject({ mint_authority: 'no', freeze_authority: 'yes' })
+    const complete = { ...unknownInfo, mint_authority: 'no', freeze_authority: 'no' }
+    expect(await withChainAuthorities(complete, read)).toBe(complete)
+  })
+
+  it('turns an unknown-authority token into a judged one in the full report (calibration: PYUSD, NOS)', async () => {
+    const coingecko = createCoinGeckoClient({
+      apiKey: 'k',
+      plan: 'demo',
+      fetch: vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/info')) return new Response(JSON.stringify({ data: { attributes: unknownInfo } }))
+        return new Response(JSON.stringify(bonkPools))
+      }) as unknown as typeof fetch,
+    })
+    const read = vi.fn(async () => ({ mintAuthority: false, freezeAuthority: false }))
+    const response = await handleToken(
+      withMintAuthorityFallback(coingecko, read),
+      unknownInfo.address,
+      new Date('2026-12-09T20:00:00Z'),
+    )
+    const report = ((await response.json()) as { data: { signals: { id: string; status: string }[] } }).data
+    expect(report.signals.find((s) => s.id === 'mint_authority')?.status).toBe('good')
+    expect(report.signals.find((s) => s.id === 'freeze_authority')?.status).toBe('good')
+  })
+})

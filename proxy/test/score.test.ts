@@ -54,6 +54,66 @@ describe('buildReport — real fixtures', () => {
   })
 })
 
+describe('liquidity from trusted pairs (calibration run 2, 09.12.2026)', () => {
+  const SOL = 'So11111111111111111111111111111111111111112'
+  const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+  const FAKE_QUOTE = 'GRAMfakeQuoteToken111111111111111111111111'
+  const paired = (address: string, reserve: string, volume: string, base: string, quote: string) =>
+    pool({
+      address,
+      reserve_in_usd: reserve,
+      volume_usd: { h24: volume },
+      base_token_address: base,
+      quote_token_address: quote,
+    })
+
+  it('sums all pools against SOL/USDC/USDT instead of trusting one small busy pool (STEP: $17 vs $26k)', () => {
+    const report = buildReport(
+      bonk,
+      [
+        paired('deep', '24078', '76', bonk.address, USDC),
+        paired('mid', '1881', '69', bonk.address, SOL),
+        paired('tiny-busy', '17', '123', bonk.address, SOL),
+      ],
+      NOW,
+    )
+    expect(report.market.liquidityUsd).toBe(24_078 + 1_881 + 17)
+    expect(signal(report, 'liquidity').status).toBe('warn')
+  })
+
+  it('ignores pools against made-up quote tokens, whose "liquidity" can be faked (USDC fake pools)', () => {
+    const usdc = token({ address: USDC })
+    const report = buildReport(
+      usdc,
+      [paired('fake', '9788646768', '133243', FAKE_QUOTE, USDC), paired('real', '14732452', '81094066', SOL, USDC)],
+      NOW,
+    )
+    expect(report.market.liquidityUsd).toBe(14_732_452)
+  })
+
+  it('ignores dead pools without trading, whose stale reserves look huge (LIBRA after the rug: $20M, 0 volume)', () => {
+    const report = buildReport(
+      token({ holders: { count: 50_000, distribution_percentage: { top_10: '98.8' } } }),
+      [
+        paired('live', '2725', '190', bonk.address, SOL),
+        paired('dead-usdc', '20063902', '0', bonk.address, USDC),
+        paired('dead-sol', '185005', '0', bonk.address, SOL),
+      ],
+      NOW,
+    )
+    expect(report.market.liquidityUsd).toBe(2_725)
+    expect(signal(report, 'liquidity').status).toBe('bad')
+    // Not "established" any more, so 98.8 % in ten wallets stays a red flag.
+    expect(signal(report, 'top_holders').status).toBe('bad')
+    expect(report.risk).toBe('high')
+  })
+
+  it('falls back to the busiest pool when no pool is paired with SOL/USDC/USDT', () => {
+    const report = buildReport(bonk, [paired('odd', '5000', '900', bonk.address, FAKE_QUOTE)], NOW)
+    expect(report.market.liquidityUsd).toBe(5_000)
+  })
+})
+
 describe('calibration against live data (09.12.2026)', () => {
   it('ignores fake pools with huge reserves but little trading (seen on USDC)', () => {
     const fake = pool({ address: 'fake', reserve_in_usd: '9788646768', volume_usd: { h24: '133243' } })

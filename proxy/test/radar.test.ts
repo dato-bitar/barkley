@@ -146,7 +146,7 @@ describe('pickTopReason', () => {
   it('prefers critical red flags, then other red flags, then warnings', () => {
     const fresh = { ...(bonkInfo.data.attributes as TokenInfoAttributes), gt_score: 10 }
     const report = buildReport(fresh, [], NOW)
-    expect(pickTopReason(report.signals)?.label).toBe('Money in the trading pool')
+    expect(pickTopReason(report.signals)?.label).toBe('Money in the trading pools')
   })
 
   it('returns null when everything is fine', () => {

@@ -22,6 +22,15 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
   mehr, und die Jury-APK funktioniert ohne PC). Für Backend-Experimente bleibt `http://127.0.0.1:8787` möglich.
   Nach Änderung der `.env` Metro neu starten (`EXPO_PUBLIC_*` wird beim Bundeln eingesetzt).
 
+## 6. ⚠️ DRINGEND: falsche Token-2022-Programm-ID im Wallet-Scan
+- Status: offen
+- Befund (Kalibrierung 09.12. nachts): In `src/features/barkley/data-access/use-wallet-holdings.ts` steht
+  `TokenzQdBNbLqP5VUfLbU1Pxvpgtq36AoHHZy7oVfHBc` — **falsch** (Fehler von mir aus dem ersten Wurf).
+  Richtig ist **`TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`** (live per RPC geprüft: Owner von PYUSD).
+- Folge: `getTokenAccountsByOwner` mit der falschen ID schlägt fehl bzw. findet nichts → Token-2022-Tokens in der Wallet
+  (z. B. PYUSD, viele neue Tokens) fehlen im Wallet-Scan, oder der ganze Scan bricht ab.
+- Wunsch: ID ersetzen und mit einer Wallet testen, die einen Token-2022-Token hält. (Im Backend ist sie schon korrigiert.)
+
 ## 5. Barks (Request G) — Lite-Variante umsetzen
 - Status: offen
 - Entscheidung: **keine** Firebase-/Server-Push-Variante, sondern lokale Benachrichtigungen. Endpunkt `POST /v1/barks` ist live (API.md).

@@ -64,17 +64,16 @@ export function freezeAuthoritySignal(info: TokenInfoAttributes): Signal {
   )
 }
 
-export function liquiditySignal(topPool: PoolAttributes | null): Signal {
-  const base = { id: 'liquidity', label: 'Money in the trading pool', weight: 3, critical: true } as const
-  if (!topPool) return make(base, 'bad', 'No pool', 'No trading pool found. You may not be able to sell.')
-  const liquidity = toNumber(topPool.reserve_in_usd)
+export function liquiditySignal(hasPool: boolean, liquidity: number | null): Signal {
+  const base = { id: 'liquidity', label: 'Money in the trading pools', weight: 3, critical: true } as const
+  if (!hasPool) return make(base, 'bad', 'No pool', 'No trading pool found. You may not be able to sell.')
   if (liquidity === null) return make(base, 'unknown', null, 'The pool size is not reported yet.')
   const value = formatUsd(liquidity)
   const status = band(liquidity, 100_000, 10_000, true)
   const detail = {
-    good: `${value} in the main pool. Enough to sell normal amounts.`,
-    warn: `Only ${value} in the main pool. Bigger sells will move the price a lot.`,
-    bad: `Only ${value} in the main pool. Selling may be nearly impossible.`,
+    good: `${value} in its trading pools. Enough to sell normal amounts.`,
+    warn: `Only ${value} in its trading pools. Bigger sells will move the price a lot.`,
+    bad: `Only ${value} in its trading pools. Selling may be nearly impossible.`,
   }[status as 'good' | 'warn' | 'bad']
   return make(base, status, value, detail)
 }

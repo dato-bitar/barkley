@@ -44,11 +44,40 @@ function pickTopPool(pools: readonly PoolAttributes[]): PoolAttributes | null {
   }, null)
 }
 
+// Pools against these have trustworthy prices, so their reported liquidity cannot be inflated by a made-up token.
+const TRUSTED_QUOTES = new Set([
+  'So11111111111111111111111111111111111111112', // wrapped SOL
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // USDC
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', // USDT
+])
+
+function otherSide(pool: PoolAttributes, address: string): string | null | undefined {
+  return pool.base_token_address === address ? pool.quote_token_address : pool.base_token_address
+}
+
+const isTraded = (pool: PoolAttributes): boolean => (toNumber(pool.volume_usd?.h24) ?? 0) > 0
+
+/**
+ * Money you could actually sell into: the sum of all *traded* pools against SOL/USDC/USDT (aggregators route across
+ * them). Learned from calibration against live tokens:
+ * - one busy pool alone misleads when trading is thin (STEP: $17 in the busiest pool, $26k overall);
+ * - pools against made-up tokens report fake billions (USDC);
+ * - dead pools keep stale reserves of the worthless token itself (LIBRA after the rug: $20M with zero trading).
+ * Without any trusted pair we fall back to the busiest pool.
+ */
+export function tradableLiquidity(pools: readonly PoolAttributes[], address: string): number | null {
+  const trusted = pools.filter((p) => TRUSTED_QUOTES.has(otherSide(p, address) ?? ''))
+  if (trusted.length === 0) return toNumber(pickTopPool(pools)?.reserve_in_usd)
+  const reserves = trusted.map((p) => (isTraded(p) ? toNumber(p.reserve_in_usd) : 0))
+  const known = reserves.filter((r): r is number => r !== null)
+  return known.length > 0 ? known.reduce((sum, r) => sum + r, 0) : null
+}
+
 /** Big, old, listed tokens: concentrated holders are usually exchanges and treasuries, not insiders. */
 function isEstablished(info: TokenInfoAttributes, pools: readonly PoolAttributes[], now: Date): boolean {
   const since = oldestCreatedAt(pools)
   const ageDays = since ? (now.getTime() - Date.parse(since)) / DAY_MS : 0
-  const liquidity = toNumber(pickTopPool(pools)?.reserve_in_usd) ?? 0
+  const liquidity = tradableLiquidity(pools, info.address) ?? 0
   return !!info.coingecko_coin_id && ageDays >= ESTABLISHED_MIN_DAYS && liquidity >= ESTABLISHED_MIN_LIQUIDITY_USD
 }
 
@@ -131,13 +160,15 @@ function buildMarket(
   marketPool: PoolAttributes | null,
   tradingSince: string | null,
   holdersCount: number | null,
+  liquidityUsd: number | null,
 ): MarketSnapshot {
   // token_price_usd is the price of the queried token on either side; base_token_price_usd only when it is the base.
   const price = topPool?.token_price_usd ?? (topPool === marketPool ? topPool?.base_token_price_usd : null)
   return {
     priceUsd: toNumber(price),
     priceChange24hPct: toNumber(marketPool?.price_change_percentage?.h24),
-    liquidityUsd: toNumber(topPool?.reserve_in_usd),
+    // Same number the liquidity signal judges, so the screen and the verdict never disagree.
+    liquidityUsd,
     volume24hUsd: toNumber(topPool?.volume_usd?.h24),
     marketCapUsd: toNumber(marketPool?.market_cap_usd) ?? toNumber(marketPool?.fdv_usd),
     topPoolAddress: topPool?.address ?? null,
@@ -150,10 +181,9 @@ function buildMarket(
 }
 
 export function buildSignals(info: TokenInfoAttributes, pools: readonly PoolAttributes[], now: Date): Signal[] {
-  const topPool = pickTopPool(pools)
   return [
     honeypotSignal(info),
-    liquiditySignal(topPool),
+    liquiditySignal(pools.length > 0, tradableLiquidity(pools, info.address)),
     mintAuthoritySignal(info),
     freezeAuthoritySignal(info),
     topHoldersSignal(info, isEstablished(info, pools, now)),
@@ -193,6 +223,7 @@ export function buildReport(
       pickMarketPool(pools, info.address),
       oldestCreatedAt(pools),
       toNumber(info.holders?.count),
+      tradableLiquidity(pools, info.address),
     ),
     links: buildLinks(info),
     impersonates,

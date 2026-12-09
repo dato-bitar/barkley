@@ -189,6 +189,7 @@ export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
         return doc.data.map((pool) => ({
           ...pool.attributes,
           base_token_address: pool.relationships?.base_token?.data?.id.replace(/^solana_/, '') ?? null,
+          quote_token_address: pool.relationships?.quote_token?.data?.id.replace(/^solana_/, '') ?? null,
         }))
       } catch (error: unknown) {
         // A token without any indexed pool is a valid (and risky) state, not an error.

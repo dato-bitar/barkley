@@ -3,12 +3,15 @@ import { handleBatch, handleChart, handleSearch, handleToken, handleTrades, MAX_
 import { handleBarks } from './barks'
 import { handleRadar, type RadarCacheEntry } from './radar'
 import { fail, ok } from './http'
+import { createMintAuthorityReader, type ReaderOptions, withMintAuthorityFallback } from './solana/mint-authorities'
 
 export interface Env {
   CG_API_KEY: string
   CG_PLAN?: string
   /** Cloudflare rate-limit binding; absent in local tests. */
   RATE_LIMITER?: RateLimit
+  /** Optional private Solana RPC; defaults to the public mainnet endpoint. */
+  SOLANA_RPC_URL?: string
 }
 
 const TOKEN_ROUTE = /^\/v1\/token\/([^/]+)$/
@@ -28,6 +31,8 @@ const DEMO_MAX_BATCH = 8
 const memoryCache = new Map<string, MemoryCacheEntry>()
 const inFlight = new Map<string, Promise<string | null>>()
 const radarCache = new Map<string, RadarCacheEntry>()
+const authorityCache: NonNullable<ReaderOptions['cache']> = new Map()
+const DEFAULT_SOLANA_RPC = 'https://api.mainnet-beta.solana.com'
 
 function planFrom(env: Env): CoinGeckoPlan {
   return env.CG_PLAN === 'pro' ? 'pro' : 'demo'
@@ -73,13 +78,20 @@ export default {
 
     if (!(await consume(1))) return fail(429, 'Slow down a little and try again in a minute.')
 
-    const client = createCoinGeckoClient({
+    const coingecko = createCoinGeckoClient({
       apiKey: env.CG_API_KEY,
       plan,
       fetch: (input, init) => fetch(input, init),
       memoryCache,
       inFlight,
     })
+    // Missing mint/freeze authority data is read straight from the Solana mint account.
+    const readAuthorities = createMintAuthorityReader({
+      fetch: (input, init) => fetch(input, init),
+      rpcUrl: env.SOLANA_RPC_URL || DEFAULT_SOLANA_RPC,
+      cache: authorityCache,
+    })
+    const client = withMintAuthorityFallback(coingecko, readAuthorities)
     const now = new Date()
 
     if (request.method === 'GET' && url.pathname === '/v1/health') return ok({ status: 'ok', plan })
