@@ -1,0 +1,138 @@
+// Routing layer: the Worker entry point as Cloudflare calls it, with CoinGecko stubbed via the global fetch.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import worker, { type Env } from '../src/index'
+import bonkInfo from './fixtures/bonk-info.json'
+import bonkPools from './fixtures/bonk-pools.json'
+
+const BONK = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+const POOL = '5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9'
+const BASE = 'https://barkley.test'
+
+function upstream(url: string): Response {
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+  if (url.includes(`/tokens/${BONK}/info`)) return json(bonkInfo)
+  if (url.includes(`/tokens/${BONK}/pools`)) return json(bonkPools)
+  if (url.includes('/ohlcv/')) return json({ data: { attributes: { ohlcv_list: [[1, 1, 1, 1, 1, 1]] } } })
+  if (url.includes('/trades')) return json({ data: [] })
+  if (url.includes('/search/pools')) return json({ data: [], included: [] })
+  if (url.includes('_pools')) return json({ data: [], included: [] })
+  return json({}, 404)
+}
+
+function env(overrides: Partial<Env> = {}, allow = true): Env {
+  return {
+    CG_API_KEY: 'test-key',
+    CG_PLAN: 'demo',
+    RATE_LIMITER: { limit: vi.fn(async () => ({ success: allow })) } as unknown as RateLimit,
+    ...overrides,
+  }
+}
+
+async function call(path: string, init?: RequestInit, e: Env = env()) {
+  const response = await worker.fetch(new Request(`${BASE}${path}`, init), e)
+  const body =
+    response.status === 204 ? null : ((await response.json()) as { success: boolean; data?: unknown; error?: string })
+  return { status: response.status, body, headers: response.headers }
+}
+
+const fetchStub = vi.fn(async (input: RequestInfo | URL) => upstream(String(input)))
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchStub)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  fetchStub.mockClear()
+})
+
+describe('worker routing', () => {
+  it('answers health with the active plan', async () => {
+    expect(await call('/v1/health')).toMatchObject({ status: 200, body: { success: true, data: { plan: 'demo' } } })
+    expect((await call('/v1/health', undefined, env({ CG_PLAN: 'pro' }))).body?.data).toMatchObject({ plan: 'pro' })
+  })
+
+  it('handles CORS preflight without touching CoinGecko', async () => {
+    const result = await call('/v1/tokens', { method: 'OPTIONS' })
+    expect(result.status).toBe(204)
+    expect(result.headers.get('access-control-allow-origin')).toBe('*')
+    expect(fetchStub).not.toHaveBeenCalled()
+  })
+
+  it('fails clearly when the API key secret is missing', async () => {
+    expect((await call('/v1/health', undefined, env({ CG_API_KEY: '' }))).status).toBe(500)
+  })
+
+  it('rejects callers over their rate limit', async () => {
+    expect((await call('/v1/health', undefined, env({}, false))).status).toBe(429)
+  })
+
+  it('returns 404 for unknown routes and wrong methods', async () => {
+    expect((await call('/v1/nope')).status).toBe(404)
+    expect((await call(`/v1/token/${BONK}`, { method: 'POST' })).status).toBe(404)
+  })
+
+  it('routes token reports', async () => {
+    const result = await call(`/v1/token/${BONK}`)
+    expect(result.status).toBe(200)
+    expect(result.body?.data).toMatchObject({ address: BONK, attribution: 'Data by CoinGecko API' })
+  })
+
+  it('routes chart with range, and validates the range', async () => {
+    expect((await call(`/v1/token/${BONK}/chart?pool=${POOL}&range=7d`)).status).toBe(200)
+    expect(fetchStub.mock.calls.some(([u]) => String(u).includes('aggregate=4&limit=42'))).toBe(true)
+    expect((await call(`/v1/token/${BONK}/chart?pool=${POOL}&range=1y`)).status).toBe(400)
+  })
+
+  it('routes trades, search and radar', async () => {
+    expect((await call(`/v1/token/${BONK}/trades?pool=${POOL}`)).status).toBe(200)
+    expect((await call('/v1/search?q=bonk')).status).toBe(200)
+    expect((await call('/v1/radar?list=new')).status).toBe(200)
+    expect((await call('/v1/radar?list=hot')).status).toBe(400)
+  })
+
+  it('charges the radar 5 units of the rate limit', async () => {
+    const e = env()
+    await call('/v1/radar?list=trending', undefined, e)
+    expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(5)
+  })
+
+  it('routes batch and barks, charging 2 units per token', async () => {
+    const e = env()
+    const post = (path: string, body: unknown) =>
+      call(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }, e)
+    expect((await post('/v1/tokens', { mints: [BONK] })).status).toBe(200)
+    expect((await post('/v1/barks', { mints: [BONK], previous: null })).status).toBe(200)
+    // 1 + (1×2 − 1) per request
+    expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(4)
+  })
+
+  it('limits batches to 8 tokens on the demo plan and 20 on pro', async () => {
+    const mints = Array.from({ length: 9 }, () => BONK)
+    const post = (e: Env) =>
+      call(
+        '/v1/tokens',
+        { method: 'POST', body: JSON.stringify({ mints }), headers: { 'content-type': 'application/json' } },
+        e,
+      )
+    expect((await post(env())).status).toBe(400)
+    expect((await post(env({ CG_PLAN: 'pro' }))).status).toBe(200)
+  })
+
+  it('rejects oversized and malformed bodies', async () => {
+    const huge = JSON.stringify({ mints: [BONK], padding: 'x'.repeat(5_000) })
+    expect((await call('/v1/tokens', { method: 'POST', body: huge })).status).toBe(400)
+    expect((await call('/v1/tokens', { method: 'POST', body: '{not json' })).status).toBe(400)
+  })
+
+  it('never sends the API key anywhere but the CoinGecko header', async () => {
+    const result = await call(`/v1/token/${BONK}`)
+    expect(JSON.stringify(result.body)).not.toContain('test-key')
+    for (const [url, init] of fetchStub.mock.calls as unknown as [string, RequestInit][]) {
+      expect(url).not.toContain('test-key')
+      expect(url.startsWith('https://api.coingecko.com/api/v3/')).toBe(true)
+      expect((init.headers as Record<string, string>)['x-cg-demo-api-key']).toBe('test-key')
+    }
+  })
+})
