@@ -1,0 +1,134 @@
+// Subset of the CoinGecko onchain API (GeckoTerminal) response shapes we rely on.
+// Every field is optional/nullable because freshly launched tokens often lack data.
+
+export interface TokenInfoAttributes {
+  address: string
+  name: string | null
+  symbol: string | null
+  image_url?: string | null
+  coingecko_coin_id?: string | null
+  websites?: string[] | null
+  twitter_handle?: string | null
+  telegram_handle?: string | null
+  discord_url?: string | null
+  gt_score?: number | null
+  gt_verified?: boolean | null
+  holders?: {
+    count: number | null
+    distribution_percentage: { top_10?: string | null } | null
+  } | null
+  mint_authority?: string | null
+  freeze_authority?: string | null
+  is_honeypot?: string | null
+  developer_holding_percentage?: string | null
+}
+
+export interface PoolAttributes {
+  address: string
+  /**
+   * Added by our client from `relationships.base_token` (not an API attribute).
+   * Price change and market cap in a pool always describe its BASE token.
+   */
+  base_token_address?: string | null
+  name: string
+  pool_created_at: string | null
+  /** Price of the token we queried, regardless of whether it is the pool's base or quote token. */
+  token_price_usd?: string | null
+  base_token_price_usd: string | null
+  reserve_in_usd: string | null
+  price_change_percentage?: { h24?: string | null } | null
+  transactions?: { h24?: { buys: number; sells: number } | null } | null
+  volume_usd?: { h24?: string | null } | null
+  market_cap_usd?: string | null
+  fdv_usd?: string | null
+}
+
+export type SignalStatus = 'good' | 'warn' | 'bad' | 'unknown'
+
+export type SignalId =
+  | 'honeypot'
+  | 'mint_authority'
+  | 'freeze_authority'
+  | 'liquidity'
+  | 'top_holders'
+  | 'developer_holding'
+  | 'pool_age'
+  | 'price_crash'
+  | 'gt_score'
+  | 'coingecko_listed'
+  | 'socials'
+
+export interface Signal {
+  id: SignalId
+  label: string
+  status: SignalStatus
+  /** Human-readable measured value, e.g. "41%" or "$185,886". */
+  value: string | null
+  /** One plain-language sentence a crypto beginner understands. */
+  detail: string
+  /** A `bad` critical signal forces a high-risk verdict on its own. */
+  critical: boolean
+  weight: number
+}
+
+export type RiskLevel = 'low' | 'medium' | 'high'
+
+export interface MarketSnapshot {
+  priceUsd: number | null
+  priceChange24hPct: number | null
+  liquidityUsd: number | null
+  volume24hUsd: number | null
+  marketCapUsd: number | null
+  topPoolAddress: string | null
+  topPoolName: string | null
+  tradingSince: string | null
+  /** Swaps in the main pool during the last 24 h. */
+  buys24h: number | null
+  sells24h: number | null
+  holdersCount: number | null
+}
+
+export interface TokenLinks {
+  website: string | null
+  twitter: string | null
+  telegram: string | null
+  discord: string | null
+}
+
+/** The well-known, CoinGecko-listed token this one copies by name or symbol. */
+export interface ImpersonatedToken {
+  address: string
+  name: string | null
+  symbol: string | null
+  imageUrl: string | null
+}
+
+export interface ReportExtras {
+  impersonates?: ImpersonatedToken | null
+  /** True once the copycat lookup ran successfully. Listed tokens never need it. */
+  impersonationChecked?: boolean
+}
+
+export interface RiskReport {
+  address: string
+  name: string | null
+  symbol: string | null
+  imageUrl: string | null
+  risk: RiskLevel
+  /** 0 (worst) – 100 (best), computed from all signals with known data. */
+  score: number
+  summary: string
+  signals: Signal[]
+  market: MarketSnapshot
+  links: TokenLinks
+  /** Set when this unlisted token carries the name or symbol of a listed one. Forces `risk: 'high'`. */
+  impersonates: ImpersonatedToken | null
+  /**
+   * False when nobody checked whether this unlisted token copies a known one (batch, radar, or the lookup failed).
+   * Such tokens are capped at `medium`; the UI may mark the verdict as preliminary.
+   */
+  impersonationChecked: boolean
+  sources: { geckoterminal: string; coingecko: string | null }
+  attribution: 'Data by CoinGecko API'
+  generatedAt: string
+}

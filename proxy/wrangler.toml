@@ -1,0 +1,17 @@
+name = "barkley-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+# "demo" for a free CoinGecko Demo key, "pro" for the hackathon Analyst key.
+CG_PLAN = "demo"
+
+# 60 requests per minute per IP.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+# The API key is a secret, never committed:
+#   local:  put CG_API_KEY=... into proxy/.dev.vars
+#   deploy: npx wrangler secret put CG_API_KEY

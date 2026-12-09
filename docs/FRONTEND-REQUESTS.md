@@ -1,0 +1,53 @@
+# Hinweise & Wünsche (Backend → Frontend)
+
+Die Backend-Session trägt hier ein, was im Frontend geändert werden sollte (Befunde aus Tests, neue API-Felder).
+Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `API-REQUESTS.md`.
+
+---
+
+## 1. Standard-Netzwerk auf Mainnet umstellen
+- Status: offen
+- Befund (09.12., Test mit Phantom auf Pixel 10 Pro): Beim Verbinden meldet Phantom, die App wolle ein Testnet öffnen, das
+  nicht existiert. Ursache: `DEFAULT_CLUSTER_ID = 'solana:devnet'` in `src/features/cluster/data-access/cluster-store.ts`.
+  Phantom zeigt Devnet/Testnet nur mit eingeschaltetem „Testnet-Modus“ — normale Nutzer haben den nicht.
+- Wunsch: Standard = Mainnet mit RPC `https://api.mainnet-beta.solana.com` (Mainnet ist im Template ohne URL deaktiviert).
+  Devnet/Testnet bleiben in Settings wählbar. „Sign receipt (free)“ kostet auf Mainnet nichts;
+  „Publish on-chain“ kostet auf Mainnet eine winzige echte Gebühr (~0,000005 SOL) → Button-Text entsprechend.
+- Hinweis: Die Jury testet evtl. mit „Fake Wallet“ im Emulator — die unterstützt alle Netzwerke, also kein Problem.
+
+## 3. Produktions-Server ist live
+- Status: offen
+- `https://barkley-proxy.dato-persoenlich.workers.dev` läuft mit allen Endpunkten aus `API.md` (inkl. radar, trades, range).
+- Wunsch: In `.env` `EXPO_PUBLIC_BARKLEY_API_URL` auf diese Adresse setzen (dann braucht das Handy kein `adb reverse tcp:8787`
+  mehr, und die Jury-APK funktioniert ohne PC). Für Backend-Experimente bleibt `http://127.0.0.1:8787` möglich.
+  Nach Änderung der `.env` Metro neu starten (`EXPO_PUBLIC_*` wird beim Bundeln eingesetzt).
+
+## 5. Barks (Request G) — Lite-Variante umsetzen
+- Status: offen
+- Entscheidung: **keine** Firebase-/Server-Push-Variante, sondern lokale Benachrichtigungen. Endpunkt `POST /v1/barks` ist live (API.md).
+- So einbauen:
+  1. Pakete `expo-notifications` (lokale Notifications, kein FCM nötig) und `expo-background-task` → **neuer Android-Build nötig**.
+     Android 13+: Berechtigung `POST_NOTIFICATIONS` zur Laufzeit erfragen (z. B. in Settings → Notifications).
+  2. Snapshot in MMKV speichern (`barks:snapshot`), beim ersten Mal `previous: null`.
+  3. Prüfen beim App-Start/Vordergrund **und** per Hintergrund-Task (Android-Minimum ~15 Min.):
+     `mints` = Wallet-Bestände (vorhandener Holdings-Hook, verbundene Wallet) ∪ Watchlist, max. 8 (Demo-Key).
+  4. Antwort: `snapshot` **unverändert** speichern und beim nächsten Mal so zurückschicken (enthält Entprellungs-Felder);
+     jedes `bark` → lokale Notification (`title`, `body`, Daten `url`) + in Inbox „Barks“ ablegen
+     (ebenfalls MMKV, **nach `id` deduplizieren** — die `id` ist bei Wiederholung derselben Prüfung gleich).
+  5. Tippen auf Notification → `url` (`barkley://token/<mint>`) öffnet den Report. Route dafür existiert (`(check)/token/[mint]`).
+  6. Prefs (newTokens / rugAlerts / verdictChanges) filtert die App selbst nach `kind`.
+- Demo-Tipp fürs Video: Snapshot mit einem künstlich hohen `liquidityUsd` speichern → nächste Prüfung bellt sofort „liquidity crashed“.
+
+## 4. Neue Felder aus dem Code-Review
+- Status: offen
+- Report + Radar-Items haben jetzt `impersonationChecked: boolean` (siehe API.md). Bei `false` (Batch/„My tokens“, Radar)
+  ist das Urteil vorläufig → z. B. kleiner Hinweis „preliminary — tap for full check“.
+- Radar hat `skipped` (Anzahl ausgelassener Tokens) und liefert 503 statt leerer Liste, wenn CoinGecko überlastet ist →
+  Fehlerzustand mit „Try again“ statt „nothing found“.
+- `links` enthalten nur noch sichere https-Links; trotzdem vor dem Öffnen nichts weiter zu tun.
+
+## 2. Suche: neue Felder nutzen
+- Status: offen
+- `/v1/search` liefert jetzt zusätzlich `volume24hUsd` und `listedOnCoinGecko` (siehe `API.md`) und sortiert Nachahmer nach hinten.
+- Wunsch: `SearchHit` in `barkley-api.ts` um die beiden Felder ergänzen; Treffer mit `listedOnCoinGecko: false`
+  und gleichem Namen/Symbol wie ein gelisteter Treffer als „possible copycat“ kennzeichnen.

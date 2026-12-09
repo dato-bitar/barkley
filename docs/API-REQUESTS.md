@@ -1,0 +1,80 @@
+# API-Wünsche (Frontend → Backend)
+
+Die Frontend-Session trägt hier ein, welche Daten eine Seite braucht, die es in `API.md` noch nicht gibt.
+Die Backend-Session baut sie, ergänzt `API.md` und setzt den Status auf ✅.
+
+Vorlage:
+```
+## <kurzer Titel>
+- Status: offen | in Arbeit | ✅ erledigt (Datum)
+- Für welche Seite / welchen Zweck:
+- Welche Daten genau (Felder):
+- Wie oft wird abgefragt (z. B. beim Öffnen, alle 30 s):
+- Notizen:
+```
+
+---
+
+## A. Radar: Trending + neue Tokens mit Urteil
+- Status: ✅ erledigt (09.12.) — `GET /v1/radar`, siehe API.md
+- Für welche Seite / welchen Zweck: Tab „Radar“ + Teaser-Karte auf Home („17 of 20 new tokens smell bad“)
+- Welche Daten genau: `GET /v1/radar?list=trending|new` →
+  `{ updatedAt, counts: { high, medium, low }, items: [{ address, name, symbol, imageUrl, poolCreatedAt, liquidityUsd, volume24hUsd, priceChange24hPct, risk, score, topReason }] }`
+  max. 20 Einträge; `topReason` = `label`/`detail` des wichtigsten roten bzw. gelben Signals (oder null)
+- Wie oft: beim Öffnen des Tabs + Ziehen zum Aktualisieren; serverseitig gern 2–5 Min. cachen
+- Notizen: Quelle `/onchain/networks/solana/trending_pools` und `/new_pools`. Ein Aufruf soll reichen (Urteile im Worker berechnen).
+
+## B. Nachahmer-Erkennung im Report
+- Status: ✅ erledigt (09.12.) — siehe API.md „Nachahmer“
+- Für welche Seite / welchen Zweck: Token Report, Banner „This is NOT the real BONK → open the real one“
+- Welche Daten genau: neues Feld in `RiskReport`: `impersonates: { address, name, symbol, imageUrl } | null`
+  — gesetzt, wenn der Token selbst NICHT bei CoinGecko gelistet ist, aber Name oder Symbol eines gelisteten Solana-Tokens trägt
+- Wie oft: mit jedem Report
+- Notizen: gleiche Logik wie die Sortierung in `/v1/search`.
+
+## C. Report-Extras: Kauf/Verkauf, Links, Halter-Anzahl
+- Status: ✅ erledigt (09.12.) — Felder in `market` + `links`, siehe API.md
+- Für welche Seite / welchen Zweck: Token Report, Abschnitte „Price & market“ und „Links“
+- Welche Daten genau: in `market`: `buys24h: number | null`, `sells24h: number | null`, `holdersCount: number | null`;
+  neues Feld `links: { website: string | null, twitter: string | null, telegram: string | null, discord: string | null }`
+- Wie oft: mit jedem Report
+- Notizen: Daten liegen schon in `/info` und `/pools` vor (`transactions.h24`, `websites`, `twitter_handle` …).
+
+## D. Chart-Zeiträume
+- Status: ✅ erledigt (09.12.) — Parameter `range`, siehe API.md
+- Für welche Seite / welchen Zweck: Token Report, Chart mit Umschalter 24h | 7d | 30d
+- Welche Daten genau: `GET /v1/token/:mint/chart?pool=…&range=24h|7d|30d` → `ChartPoint[]` wie bisher
+  (24h stündlich, 7d 4-stündlich, 30d täglich)
+- Wie oft: beim Umschalten
+- Notizen: OHLCV-Endpunkt, nur Schlusskurse nötig.
+
+## E. Top-Halter (nur mit Analyst-Key)
+- Status: offen
+- Für welche Seite / welchen Zweck: Token Report, Abschnitt „Who owns it“
+- Welche Daten genau: `GET /v1/token/:mint/holders` → `{ top: [{ address, percentage, label | null }] (Top 10), count, history: [{ t, count }] (30 Tage) }`
+- Wie oft: beim Öffnen des Abschnitts
+- Notizen: Ohne Analyst-Key 404/leer → Frontend zeigt nur Top-10-% und Dev-Anteil aus den Signalen.
+
+## F. Letzte Trades
+- Status: ✅ erledigt (09.12.) — `GET /v1/token/:mint/trades`, siehe API.md
+- Für welche Seite / welchen Zweck: Token Report, Abschnitt „Recent trades“
+- Welche Daten genau: `GET /v1/token/:mint/trades?pool=…` → `[{ t, kind: 'buy'|'sell', amountUsd, wallet }]` (letzte 10)
+- Wie oft: beim Öffnen des Abschnitts
+- Notizen: `/onchain/networks/solana/pools/{pool}/trades`.
+
+## G. Barks: Push-Warnungen (Wallet + Watchlist)
+- Status: ✅ erledigt (09.12.) als **Lite-Variante** — `POST /v1/barks`, siehe API.md. Entscheidung des Nutzers: keine Firebase/Push-Server-Variante (Setup-Risiko 5 Tage vor Abgabe). Kein Speicher auf dem Server, keine Signatur nötig; die App hält den Snapshot lokal und zeigt lokale Benachrichtigungen. Anleitung: FRONTEND-REQUESTS.md Punkt 5.
+- Für welche Seite / welchen Zweck: Push-Nachrichten + Inbox „Barks“ + Einstellungen „Notifications“
+- Welche Daten genau:
+  - `GET /v1/barks/challenge?wallet=…` → `{ message, nonce, expiresAt }` (Sign-in-with-Solana-Text, 5 Min. gültig)
+  - `POST /v1/barks/subscribe` `{ pushToken, wallet, signature, nonce, watchMints: string[], prefs: { newTokens, rugAlerts, verdictChanges } }` — Backend prüft die Signatur (ed25519) gegen `wallet`; ohne gültige Signatur kein Abo (verhindert, dass jemand fremde Wallets beobachtet). Idempotent, ersetzt alte Einträge
+  - `PUT /v1/barks/watch` `{ pushToken, watchMints, prefs }` — Watchlist/Einstellungen ändern ohne neue Signatur
+  - `DELETE /v1/barks/subscribe` `{ pushToken }` — „Delete my data“
+  - `GET /v1/barks?pushToken=…` → `[{ id, kind: 'new_token'|'rug_alert'|'verdict_change', mint, title, body, createdAt }]`
+  - Push-Payload enthält `url: barkley://token/<mint>`
+- Auslöser:
+  - `new_token`: neuer Token in der Wallet, Urteil medium/high
+  - `rug_alert`: Liquidität im Haupt-Pool −50 % in ≤ 1 h (Watchlist + Bestände)
+  - `verdict_change`: Risiko-Stufe hat sich geändert
+- Wie oft: Cron alle 5 Min. (Cloudflare Cron Trigger), Versand über Expo Push API
+- Notizen: Speichert nur Push-Token, Wallet-Adresse, Mints, Einstellungen. Push-Token im Frontend über `expo-notifications`.

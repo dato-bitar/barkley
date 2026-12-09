@@ -1,0 +1,377 @@
+import { describe, expect, it } from 'vitest'
+
+import { buildReport } from '../src/risk/score'
+import type { PoolAttributes, TokenInfoAttributes } from '../src/risk/types'
+import bonkInfo from './fixtures/bonk-info.json'
+import bonkPools from './fixtures/bonk-pools.json'
+import freshInfo from './fixtures/fresh-info.json'
+
+const NOW = new Date('2026-12-09T20:00:00Z')
+
+const bonk = bonkInfo.data.attributes as TokenInfoAttributes
+const bonkPoolList = bonkPools.data.map((p) => p.attributes) as PoolAttributes[]
+const [firstBonkPool] = bonkPoolList
+if (!firstBonkPool) throw new Error('bonk-pools.json fixture has no pools')
+const basePool: PoolAttributes = firstBonkPool
+
+function token(overrides: Partial<TokenInfoAttributes> = {}): TokenInfoAttributes {
+  return { ...bonk, ...overrides }
+}
+
+function pool(overrides: Partial<PoolAttributes> = {}): PoolAttributes {
+  return { ...basePool, ...overrides }
+}
+
+function signal(report: ReturnType<typeof buildReport>, id: string) {
+  const found = report.signals.find((s) => s.id === id)
+  if (!found) throw new Error(`signal ${id} missing`)
+  return found
+}
+
+describe('buildReport — real fixtures', () => {
+  it('rates an established token (BONK) as low risk', () => {
+    const report = buildReport(bonk, bonkPoolList, NOW)
+    expect(report.risk).toBe('low')
+    expect(report.score).toBeGreaterThanOrEqual(70)
+    expect(report.attribution).toBe('Data by CoinGecko API')
+    expect(report.sources.geckoterminal).toContain(bonk.address)
+    expect(report.sources.coingecko).toBe('https://www.coingecko.com/en/coins/bonk')
+  })
+
+  it('rates a fresh token with no trading pool as high risk', () => {
+    const fresh = freshInfo.data.attributes as TokenInfoAttributes
+    const report = buildReport(fresh, [], NOW)
+    expect(report.risk).toBe('high')
+    expect(signal(report, 'liquidity').status).toBe('bad')
+    expect(signal(report, 'top_holders').status).toBe('unknown')
+    expect(report.market.priceUsd).toBeNull()
+  })
+
+  it('uses the pool with the most real trading volume for market data', () => {
+    const report = buildReport(bonk, bonkPoolList, NOW)
+    const main = [...bonkPoolList].sort((a, b) => Number(b.volume_usd?.h24) - Number(a.volume_usd?.h24))[0]
+    expect(report.market.topPoolAddress).toBe(main?.address)
+  })
+})
+
+describe('calibration against live data (09.12.2026)', () => {
+  it('ignores fake pools with huge reserves but little trading (seen on USDC)', () => {
+    const fake = pool({ address: 'fake', reserve_in_usd: '9788646768', volume_usd: { h24: '133243' } })
+    const real = pool({ address: 'real', reserve_in_usd: '14732452', volume_usd: { h24: '81094066' } })
+    const report = buildReport(bonk, [fake, real], NOW)
+    expect(report.market.topPoolAddress).toBe('real')
+    expect(report.market.liquidityUsd).toBe(14_732_452)
+  })
+
+  it('rates a token younger than a day with a low trust score as HIGH risk (fresh pump.fun launches)', () => {
+    const fresh = token({ gt_score: 20, holders: null, coingecko_coin_id: null })
+    const report = buildReport(fresh, [pool({ pool_created_at: '2026-12-09T19:30:00Z', reserve_in_usd: null })], NOW)
+    expect(report.risk).toBe('high')
+  })
+
+  it('rates any token with two or more red flags as HIGH risk', () => {
+    const report = buildReport(
+      token({ developer_holding_percentage: '40', holders: { count: 50, distribution_percentage: { top_10: '90' } } }),
+      bonkPoolList,
+      NOW,
+    )
+    expect(report.risk).toBe('high')
+  })
+
+  it('treats high holder concentration as a warning for established tokens (JUP, USDT: exchanges and treasuries)', () => {
+    const established = token({ holders: { count: 900000, distribution_percentage: { top_10: '64.7' } } })
+    const oldDeepPool = pool({ pool_created_at: '2024-01-01T00:00:00Z', reserve_in_usd: '1400000' })
+    const report = buildReport(established, [oldDeepPool], NOW)
+    expect(signal(report, 'top_holders').status).toBe('warn')
+    expect(report.risk).toBe('low')
+  })
+
+  it('keeps high holder concentration a red flag for young tokens', () => {
+    const young = token({ holders: { count: 300, distribution_percentage: { top_10: '64.7' } } })
+    const report = buildReport(
+      young,
+      [pool({ pool_created_at: '2026-11-25T00:00:00Z', reserve_in_usd: '1400000' })],
+      NOW,
+    )
+    expect(signal(report, 'top_holders').status).toBe('bad')
+  })
+})
+
+describe('critical signals', () => {
+  it('honeypot forces high risk', () => {
+    const report = buildReport(token({ is_honeypot: 'yes' }), bonkPoolList, NOW)
+    expect(signal(report, 'honeypot').status).toBe('bad')
+    expect(report.risk).toBe('high')
+  })
+
+  it('active mint authority on an unverified token forces high risk', () => {
+    const report = buildReport(token({ mint_authority: 'yes', gt_verified: false }), bonkPoolList, NOW)
+    expect(signal(report, 'mint_authority').status).toBe('bad')
+    expect(report.risk).toBe('high')
+  })
+
+  it('active freeze authority on an unverified token forces high risk', () => {
+    const report = buildReport(token({ freeze_authority: 'yes', gt_verified: false }), bonkPoolList, NOW)
+    expect(signal(report, 'freeze_authority').status).toBe('bad')
+    expect(report.risk).toBe('high')
+  })
+
+  it('treats authorities on verified tokens (e.g. USDC) as a warning, not a red flag', () => {
+    const report = buildReport(
+      token({ mint_authority: 'yes', freeze_authority: 'yes', gt_verified: true }),
+      bonkPoolList,
+      NOW,
+    )
+    expect(signal(report, 'mint_authority').status).toBe('warn')
+    expect(signal(report, 'freeze_authority').status).toBe('warn')
+    expect(report.risk).not.toBe('high')
+  })
+})
+
+describe('threshold signals', () => {
+  it.each([
+    ['250000', 'good'],
+    ['50000', 'warn'],
+    ['5000', 'bad'],
+  ])('liquidity $%s → %s', (reserve, expected) => {
+    const report = buildReport(bonk, [pool({ reserve_in_usd: reserve })], NOW)
+    expect(signal(report, 'liquidity').status).toBe(expected)
+  })
+
+  it.each([
+    ['20', 'good'],
+    ['45', 'warn'],
+    ['80', 'bad'],
+  ])('top-10 holders %s%% → %s', (pct, expected) => {
+    const report = buildReport(
+      token({ holders: { count: 100, distribution_percentage: { top_10: pct } } }),
+      bonkPoolList,
+      NOW,
+    )
+    expect(signal(report, 'top_holders').status).toBe(expected)
+  })
+
+  it.each([
+    ['2025-01-01T00:00:00Z', 'good'],
+    ['2026-12-01T00:00:00Z', 'warn'],
+    ['2026-12-09T12:00:00Z', 'bad'],
+  ])('trading since %s → %s', (createdAt, expected) => {
+    const report = buildReport(bonk, [pool({ pool_created_at: createdAt })], NOW)
+    expect(signal(report, 'pool_age').status).toBe(expected)
+  })
+
+  it('uses the OLDEST pool to decide how long a token has traded', () => {
+    const report = buildReport(
+      bonk,
+      [pool({ pool_created_at: '2026-12-09T12:00:00Z' }), pool({ pool_created_at: '2024-01-01T00:00:00Z' })],
+      NOW,
+    )
+    expect(signal(report, 'pool_age').status).toBe('good')
+    expect(report.market.tradingSince).toBe('2024-01-01T00:00:00Z')
+  })
+
+  it.each([
+    ['-5', 'good'],
+    ['-30', 'warn'],
+    ['-70', 'bad'],
+  ])('24h price change %s%% → %s', (change, expected) => {
+    const report = buildReport(bonk, [pool({ price_change_percentage: { h24: change } })], NOW)
+    expect(signal(report, 'price_crash').status).toBe(expected)
+  })
+
+  it.each([
+    ['1', 'good'],
+    ['10', 'warn'],
+    ['35', 'bad'],
+  ])('developer holds %s%% → %s', (pct, expected) => {
+    const report = buildReport(token({ developer_holding_percentage: pct }), bonkPoolList, NOW)
+    expect(signal(report, 'developer_holding').status).toBe(expected)
+  })
+
+  it('flags tokens without website or socials', () => {
+    const report = buildReport(
+      token({ websites: [], twitter_handle: null, telegram_handle: null, discord_url: null }),
+      bonkPoolList,
+      NOW,
+    )
+    expect(signal(report, 'socials').status).toBe('warn')
+  })
+})
+
+describe('pool side (review fix)', () => {
+  const SOL = 'So11111111111111111111111111111111111111112'
+
+  it('ignores price change and market cap of pools where the token is the QUOTE side', () => {
+    const quotePool = pool({
+      base_token_address: SOL,
+      token_price_usd: '1.0',
+      price_change_percentage: { h24: '-60' },
+      market_cap_usd: '99999999999',
+    })
+    const report = buildReport(bonk, [quotePool], NOW)
+    expect(signal(report, 'price_crash').status).toBe('unknown')
+    expect(report.market.marketCapUsd).toBeNull()
+    expect(report.market.priceUsd).toBe(1)
+  })
+
+  it('uses a base-side pool for price change even if a quote-side pool is deeper', () => {
+    const deepQuote = pool({
+      base_token_address: SOL,
+      reserve_in_usd: '9000000',
+      price_change_percentage: { h24: '-60' },
+    })
+    const baseSide = pool({
+      base_token_address: bonk.address,
+      reserve_in_usd: '200000',
+      price_change_percentage: { h24: '-2' },
+    })
+    const report = buildReport(bonk, [deepQuote, baseSide], NOW)
+    expect(signal(report, 'price_crash').status).toBe('good')
+    expect(report.market.liquidityUsd).toBe(9_000_000)
+  })
+
+  it('reports liquidity as unknown (not "no pool") when pools exist without reserve data', () => {
+    const report = buildReport(bonk, [pool({ reserve_in_usd: null })], NOW)
+    expect(signal(report, 'liquidity').status).toBe('unknown')
+  })
+})
+
+describe('report extras (API request C)', () => {
+  it('adds buys, sells and holder count from the main pool and token info', () => {
+    const report = buildReport(bonk, [pool({ transactions: { h24: { buys: 3547, sells: 4450 } } })], NOW)
+    expect(report.market.buys24h).toBe(3547)
+    expect(report.market.sells24h).toBe(4450)
+    expect(report.market.holdersCount).toBe(bonk.holders?.count)
+  })
+
+  it('builds full links from handles', () => {
+    const report = buildReport(
+      token({
+        websites: ['https://bonkcoin.com'],
+        twitter_handle: 'bonk_inu',
+        telegram_handle: 'bonkinu',
+        discord_url: null,
+      }),
+      bonkPoolList,
+      NOW,
+    )
+    expect(report.links).toEqual({
+      website: 'https://bonkcoin.com',
+      twitter: 'https://x.com/bonk_inu',
+      telegram: 'https://t.me/bonkinu',
+      discord: null,
+    })
+  })
+
+  it.each([
+    ['javascript:alert(1)', null],
+    ['intent://evil#Intent;end', null],
+    ['http://plain-http.example', null],
+    ['https://user:pw@phish.example', null],
+    ['https://bonkcoin.com', 'https://bonkcoin.com'],
+  ])('only keeps plain https websites: %s → %s (review fix)', (website, expected) => {
+    expect(buildReport(token({ websites: [website] }), bonkPoolList, NOW).links.website).toBe(expected)
+  })
+
+  it('rejects social links that point to look-alike domains (review fix)', () => {
+    const report = buildReport(
+      token({
+        twitter_handle: 'https://x.com.phish.example/bonk',
+        telegram_handle: 'https://t.me/bonkinu',
+        discord_url: 'https://discord-gift.example/abc',
+      }),
+      bonkPoolList,
+      NOW,
+    )
+    expect(report.links.twitter).toBeNull()
+    expect(report.links.telegram).toBe('https://t.me/bonkinu')
+    expect(report.links.discord).toBeNull()
+  })
+
+  it('returns null market extras when there is no pool', () => {
+    const report = buildReport(token({ holders: null }), [], NOW)
+    expect(report.market.buys24h).toBeNull()
+    expect(report.market.holdersCount).toBeNull()
+  })
+})
+
+describe('impersonation (API request B)', () => {
+  const real = { address: bonk.address, name: 'Bonk', symbol: 'Bonk', imageUrl: null }
+
+  it('is null by default', () => {
+    expect(buildReport(bonk, bonkPoolList, NOW).impersonates).toBeNull()
+  })
+
+  it('forces HIGH risk and explains it in the summary', () => {
+    const copy = token({ address: 'BonkUg9t46HnxF4erZzmnB4Ae6oEcDS4V66zqUoUhwWY', coingecko_coin_id: null })
+    const report = buildReport(copy, bonkPoolList, NOW, { impersonates: real })
+    expect(report.impersonates).toEqual(real)
+    expect(report.risk).toBe('high')
+    expect(report.summary).toMatch(/not the real Bonk/i)
+  })
+})
+
+describe('missing data (review fix)', () => {
+  it('never says "low risk" when the safety data is missing', () => {
+    const noSafetyData = token({
+      is_honeypot: 'unknown',
+      mint_authority: null,
+      freeze_authority: null,
+      holders: null,
+      developer_holding_percentage: null,
+      gt_score: null,
+    })
+    const report = buildReport(noSafetyData, bonkPoolList, NOW)
+    expect(report.score).toBeGreaterThanOrEqual(75)
+    expect(report.risk).toBe('medium')
+    expect(report.summary).toMatch(/Not enough data/)
+  })
+})
+
+describe('score', () => {
+  it('ignores unknown signals instead of punishing missing data', () => {
+    const withData = buildReport(bonk, bonkPoolList, NOW)
+    const withoutHolders = buildReport(token({ holders: null }), bonkPoolList, NOW)
+    expect(signal(withoutHolders, 'top_holders').status).toBe('unknown')
+    expect(Math.abs(withData.score - withoutHolders.score)).toBeLessThanOrEqual(10)
+  })
+
+  it('stays within 0–100', () => {
+    const worst = buildReport(
+      token({
+        is_honeypot: 'yes',
+        mint_authority: 'yes',
+        freeze_authority: 'yes',
+        gt_verified: false,
+        gt_score: 1,
+        coingecko_coin_id: null,
+        websites: [],
+        twitter_handle: null,
+        telegram_handle: null,
+        discord_url: null,
+        developer_holding_percentage: '90',
+        holders: { count: 3, distribution_percentage: { top_10: '99' } },
+      }),
+      [
+        pool({
+          reserve_in_usd: '10',
+          pool_created_at: '2026-12-09T19:00:00Z',
+          price_change_percentage: { h24: '-95' },
+        }),
+      ],
+      NOW,
+    )
+    // Only the two soft "warn" signals (not listed, no socials) earn points.
+    expect(worst.score).toBeLessThanOrEqual(10)
+    expect(worst.score).toBeGreaterThanOrEqual(0)
+    expect(worst.risk).toBe('high')
+  })
+
+  it('never uses the word "safe" in user-facing text', () => {
+    const reports = [buildReport(bonk, bonkPoolList, NOW), buildReport(token({ is_honeypot: 'yes' }), [], NOW)]
+    for (const report of reports) {
+      const text = [report.summary, ...report.signals.map((s) => s.detail)].join(' ')
+      expect(text.toLowerCase()).not.toMatch(/\bsafe\b/)
+    }
+  })
+})

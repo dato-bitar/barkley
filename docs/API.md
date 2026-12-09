@@ -1,0 +1,200 @@
+# Barkley API — Vertrag zwischen Frontend und Backend
+
+**Eigentümer:** Backend-Session (`proxy/`). Das Frontend liest diese Datei nur.
+Wünsche nach neuen Daten → `docs/API-REQUESTS.md`.
+
+Die Seiten der App sind frei gestaltbar. Diese API liefert **Fähigkeiten** (Daten), keine Bildschirme.
+
+## Basis
+
+| Umgebung | Adresse |
+|---|---|
+| Lokal (PC) | `http://127.0.0.1:8787` — starten: `cd C:\dev\barkley\proxy && npx wrangler dev --port 8787` |
+| Lokal (Handy per USB) | `adb reverse tcp:8787 tcp:8787`, dann im Handy ebenfalls `http://127.0.0.1:8787` |
+| **Produktion** | **`https://barkley-proxy.dato-persoenlich.workers.dev`** (Cloudflare Workers, Demo-Key; live seit 09.12.) |
+
+Die App liest die Adresse aus `EXPO_PUBLIC_BARKLEY_API_URL` (Datei `C:\dev\barkley\.env`).
+Fertiger Client: `src/features/barkley/data-access/barkley-api.ts` (+ React-Query-Hooks in `use-barkley-queries.ts`).
+
+### Antwort-Hülle (alle Endpunkte)
+```ts
+{ success: true,  data: T }
+{ success: false, error: string }   // error ist ein fertiger, nutzerfreundlicher englischer Satz
+```
+
+| HTTP | Bedeutung |
+|---|---|
+| 400 | Eingabe ungültig (z. B. keine Solana-Adresse) |
+| 404 | Token/Chart nicht in CoinGecko-Daten |
+| 429 | Zu viele Anfragen (60/Min pro IP; Batch zählt pro Token) |
+| 503 | CoinGecko gerade überlastet — später erneut |
+| 502 | Sonstiger Fehler beim Datenabruf |
+
+### Typen
+Single Source of Truth: `proxy/src/risk/types.ts`. Die App importiert sie als `@shared/types`
+(nur `import type`, es landet kein Backend-Code in der APK). Wichtigste Typen: `RiskReport`, `Signal`, `RiskLevel`, `MarketSnapshot`.
+
+## Endpunkte
+
+### `GET /v1/health`
+`{ status: 'ok', plan: 'demo' | 'pro' }` — `pro` = Analyst-Key aktiv (größere Batches).
+
+### `GET /v1/token/:mint` → `RiskReport`
+Kern der App: Risiko-Urteil zu einem Token.
+```jsonc
+{
+  "address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  "name": "Bonk", "symbol": "Bonk", "imageUrl": "https://…",
+  "risk": "low",            // 'low' | 'medium' | 'high'  → Ampel grün/gelb/rot
+  "score": 89,              // 0–100, höher = besser
+  "summary": "No major red flags in CoinGecko onchain data. …",
+  "signals": [              // immer 11 Stück, feste Reihenfolge (s. u.)
+    { "id": "liquidity", "label": "Money in the trading pool", "status": "good",
+      "value": "$187,093", "detail": "$187,093 in the main pool. Enough to sell normal amounts.",
+      "critical": true, "weight": 3 }
+  ],
+  "market": { "priceUsd": 0.0000018943, "priceChange24hPct": 0, "liquidityUsd": 187092.78,
+              "volume24hUsd": 166553.06, "marketCapUsd": 166690521.97,
+              "topPoolAddress": "5zpy…uyA9", "topPoolName": "Bonk / SOL",
+              "tradingSince": "2023-01-05T08:16:55Z",
+              "buys24h": 3547, "sells24h": 4450,        // Swaps im Haupt-Pool, letzte 24 h
+              "holdersCount": 1015405 },                // alle market-Felder können null sein
+  "links": { "website": "https://www.bonkcoin.com", "twitter": "https://x.com/bonk_inu",
+             "telegram": null, "discord": "https://discord.gg/…" },   // fertige URLs oder null
+  "impersonates": null,     // oder { address, name, symbol, imageUrl } des ECHTEN Tokens (s. u.)
+  "sources": { "geckoterminal": "https://www.geckoterminal.com/solana/tokens/…",
+               "coingecko": "https://www.coingecko.com/en/coins/bonk" },  // coingecko kann null sein
+  "attribution": "Data by CoinGecko API",
+  "generatedAt": "2026-12-09T21:00:55.449Z"
+}
+```
+**Signal-IDs:** `honeypot`, `liquidity`, `mint_authority`, `freeze_authority`, `top_holders`, `developer_holding`,
+`pool_age`, `price_crash`, `gt_score`, `coingecko_listed`, `socials`.
+**Status:** `good` | `warn` | `bad` | `unknown` (unknown = keine Daten, zählt nicht in den Score).
+`label`, `value`, `detail`, `summary` sind fertige englische Texte für Laien — direkt anzeigen.
+Das Wort „safe“ kommt bewusst nie vor (wir garantieren nichts).
+
+**Nachahmer (`impersonates`):** gesetzt, wenn der Token selbst nicht bei CoinGecko gelistet und nicht verifiziert ist,
+denselben Namen trägt wie ein gelisteter Solana-Token (Leer-/Sonderzeichen und Look-alike-Zeichen ignoriert) und
+weniger als 1/10 von dessen Handelsvolumen hat. Dann ist `risk` immer `high`, und `summary` sagt „This is not the real <Name> …“.
+UI-Idee: Banner + Button „Open the real one“ → Report von `impersonates.address`.
+
+**`impersonationChecked: boolean`:** `true`, wenn sicher ist, dass es kein Nachahmer ist (gelistet/verifiziert oder Prüfung lief).
+`false` im Batch und im Radar (die Prüfung kostet je Token eine Extra-Abfrage) oder wenn die Prüfung fehlschlug.
+Unbekannte, ungeprüfte Tokens bekommen **nie** `low` — höchstens `medium` mit Hinweis im `summary`.
+UI-Idee: bei `false` „preliminary — open for full check“ anzeigen; der Einzel-Report prüft vollständig.
+
+**Links:** Nur `https`-Adressen; X/Telegram/Discord nur auf deren echte Domains (x.com, twitter.com, t.me, discord.gg/com).
+Alles andere (z. B. `javascript:`, Phishing-Domains) wird `null`. Trotzdem: Links stammen vom Token-Ersteller.
+
+### `GET /v1/search?q=<2–64 Zeichen>` → `SearchHit[]` (max. 10)
+```jsonc
+[{ "address": "…", "name": "Bonk", "symbol": "Bonk", "imageUrl": "…",
+   "poolName": "Bonk / SOL", "liquidityUsd": 187092.78,
+   "volume24hUsd": 166553.06, "listedOnCoinGecko": true }]
+```
+Sortierung: CoinGecko-gelistete Tokens zuerst, dann nach echtem Handelsvolumen. So landen Nachahmer
+(z. B. gefälschte „Bonk“-Tokens mit erfundener Liquidität) hinter dem Original.
+Tipp fürs UI: Treffer mit `listedOnCoinGecko: false` und gleichem Namen wie ein gelisteter Token als „possible copycat“ markieren.
+
+### `GET /v1/token/:mint/chart?pool=<topPoolAddress>&range=24h|48h|7d|30d` → `ChartPoint[]`
+Schlusskurse, aufsteigend: `[{ "t": 1765310400, "c": 0.0000019 }]` (`t` = Unix-Sekunden, `c` = USD).
+`pool` = `market.topPoolAddress` aus dem Report. `range` optional (Standard `48h`):
+`24h` = 24 × stündlich, `48h` = 48 × stündlich, `7d` = 42 × 4-stündlich, `30d` = 30 × täglich. Unbekannter Wert → 400.
+
+### `GET /v1/token/:mint/trades?pool=<topPoolAddress>` → `Trade[]`
+Die 10 neuesten Trades im Pool, neueste zuerst (auffällige/anomale Trades sind herausgefiltert):
+```jsonc
+[{ "t": 1796852303, "kind": "sell", "amountUsd": 19.06,
+   "wallet": "6nRj…TC8n", "txHash": "2AV6…YTPbaP…" }]   // kind: 'buy' | 'sell' aus Sicht des Tokens
+```
+Explorer-Link: `https://solscan.io/tx/<txHash>`.
+
+### `GET /v1/radar?list=new|trending` → `Radar`
+Neue bzw. trendende Solana-Tokens mit fertigem Urteil — **ein** Aufruf reicht.
+```jsonc
+{ "list": "new", "updatedAt": "2026-12-09T21:40:00.000Z",
+  "counts": { "high": 10, "medium": 0, "low": 0 },
+  "items": [{ "address": "…", "name": "…", "symbol": "HOLD", "imageUrl": null,
+              "poolCreatedAt": "2026-12-09T21:31:02Z", "liquidityUsd": 5210.4, "volume24hUsd": 8120.9,
+              "priceChange24hPct": -41.2, "risk": "high", "score": 48,
+              "topReason": { "label": "Trading since",
+                             "detail": "Started trading 9 minutes ago. Most rug pulls happen in the first hours." } }] }
+```
+- Max. **10** Einträge (Demo-Key) bzw. **20** (Analyst-Key). `topReason` = wichtigster Grund (kritische rote Flagge > rote > gelbe), `null` wenn alles grün.
+- Kostet 5 Einheiten des Rate-Limits (60/Min). Daten intern 2 Min. gecacht → Pull-to-refresh öfter als alle 2 Min. bringt nichts Neues.
+- Fehlt für einen Token die Info, wird er weggelassen (die Liste bricht nicht ab); `skipped` zählt diese.
+  Fällt mehr als die Hälfte aus (meist CoinGecko-Kontingent), kommt **503** statt einer fast leeren Liste.
+- Jedes Item hat `impersonationChecked` (im Radar immer `false` für ungelistete Tokens, s. o.).
+- Etablierte Tokens mit einem frischen Pool (z. B. neuer BONK-Pool) werden mit allen Pools bewertet, nicht als „neu“.
+
+### `POST /v1/tokens` → `BatchItem[]`
+Body `{ "mints": string[] }` — max. **8** (Demo-Key) bzw. **20** (Analyst-Key). Mehr → in Stücken senden (macht der fertige Hook schon).
+```jsonc
+[{ "mint": "…", "report": RiskReport | null, "error": string | null }]
+```
+Ein fehlgeschlagener Token bricht den Rest nicht ab.
+
+### `POST /v1/barks` → Änderungs-Warnungen („Barks“), zustandslos
+Der Server speichert **nichts**. Die App hält den letzten `snapshot` lokal (z. B. MMKV) und schickt ihn bei jeder Prüfung mit.
+```jsonc
+// Request
+{ "mints": ["…", "…"],          // Wallet-Bestände ∪ Watchlist, max. 8 (Demo) / 20 (Analyst)
+  "holdings": ["…"],            // Teilmenge von mints, die in der Wallet liegen (für „new_token“)
+  "previous": { …snapshot der letzten Antwort, unverändert… } | null }  // null = erster Lauf
+// Response
+{ "checkedAt": "2026-12-09T22:10:00.000Z",
+  "snapshot": { "<mint>": { "risk": "low", "liquidityUsd": 186697.27, "poolAddress": "31p1…W777", "symbol": "Bonk",
+                            "alertedRisk": "low", "calmChecks": 0 } },   // → lokal speichern, UNVERÄNDERT zurückschicken
+  "barks": [{ "id": "rug_alert:<mint>:<pool>:<liquidityBefore>", "kind": "rug_alert", "mint": "…",
+              "title": "Bonk: liquidity crashed",
+              "body": "More than half of the trading pool is gone. This can be a rug pull.",
+              "createdAt": "…", "url": "barkley://token/<mint>" }],
+  "failed": ["<mint>"] }        // konnte nicht geprüft werden; alter Eintrag bleibt im snapshot
+```
+| `kind` | Auslöser |
+|---|---|
+| `new_token` | Token in `holdings`, der im `previous` fehlt, Urteil `medium`/`high` |
+| `rug_alert` | Liquidität **desselben** Haupt-Pools ≤ 50 % des vorigen Werts (nur Pools ab $1.000) |
+| `verdict_change` | Risiko schlechter als die zuletzt gewarnte Stufe — oder nach `high` 3 Prüfungen in Folge besser („looks better now“) |
+
+Gegen Fehlalarme (nach Code-Review):
+- Erster Lauf (`previous: null`) bellt nie — er legt nur die Basis. Konnte ein Token nicht geprüft werden, bekommt er einen
+  Platzhalter (`risk: null`) und gilt später nicht fälschlich als „neu“.
+- Fehlende Pool-Daten oder ein Wechsel des Haupt-Pools lösen **keinen** Rug-Alarm aus.
+- Springt ein Urteil zwischen `medium` und `high` hin und her, bellt es nur einmal (Entprellung über `alertedRisk`/`calmChecks`).
+- Bei einem Rug gibt es nur den `rug_alert`, kein zusätzliches `verdict_change`.
+- `id` ist aus der Zustandsänderung gebildet: dieselbe Prüfung zweimal (z. B. nach Netzwerkfehler) → dieselbe `id` → in der App deduplizieren.
+- Tokens, die nicht mehr in `mints` stehen, fallen aus dem `snapshot`.
+- Body max. 32 KB; kostet pro Token 2 Einheiten des Rate-Limits (60/Min). Copycat-Prüfung läuft hier nicht (wie Batch).
+
+## Verbindliche Regeln aus dem Hackathon (fürs Frontend relevant)
+- **„Data by CoinGecko API“** sichtbar überall, wo CoinGecko-Daten angezeigt werden (Komponente `ui/attribution.tsx`).
+- Kein API-Key in der App — alles läuft über diesen Proxy.
+
+## Datenkatalog — was das Backend schnell zusätzlich liefern kann
+Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
+
+| Daten | Quelle (CoinGecko) | Key |
+|---|---|---|
+| Neue Tokens gerade jetzt (meist rot → gute Demo) | `/onchain/networks/solana/new_pools` | Demo |
+| Trending-Tokens + ihr Risiko | `/onchain/networks/solana/trending_pools` | Demo |
+| Letzte Trades eines Tokens (wer kauft/verkauft) | `/onchain/networks/solana/pools/{pool}/trades` | Demo |
+| Längere Charts (Tage/Wochen, Kerzen) | `…/ohlcv/{day|hour|minute}` | Demo |
+| Top-Halter eines Tokens | `/onchain/networks/solana/tokens/{addr}/top_holders` | Analyst |
+| Halter-Anzahl im Zeitverlauf | `/onchain/networks/solana/tokens/{addr}/holders_chart` | Analyst |
+| Wallet-Bestände mit USD-Wert | `/onchain/wallets/{addr}/balances` | Analyst |
+| Gewinn/Verlust einer Wallet | `/onchain/wallets/{addr}/pnl` | Analyst |
+| Token-Suche über Namen/Symbol | (vorhanden) | Demo |
+
+## Änderungsprotokoll
+| Datum | Änderung |
+|---|---|
+| 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
+| 09.12.2026 | Barks-Review-Fixes: Snapshot-Felder `poolAddress`, `alertedRisk`, `calmChecks` (unverändert zurückschicken), stabile `id`, Entprellung, kein Rug bei Pool-Wechsel/fehlenden Daten. Batch + Barks kosten 2 Einheiten pro Token. |
+| 09.12.2026 | Neu: `POST /v1/barks` (Request G, Lite-Variante ohne Push-Server) |
+| 09.12.2026 | Review-Fixes: `impersonationChecked` (Report + Radar), Radar `skipped` + 503 bei Massenausfall, Links nur https/echte Domains, Nachahmer-Regel strenger (exakter Name, Volumen < 1/10) |
+| 09.12.2026 | Produktion live: `https://barkley-proxy.dato-persoenlich.workers.dev` |
+| 09.12.2026 | Neu: `/v1/radar` (A), `/v1/token/:mint/trades` (F), Chart-Parameter `range` (D) |
+| 09.12.2026 | Report: `market.buys24h`, `market.sells24h`, `market.holdersCount`, `links`, `impersonates` (Requests B + C) |
+| 09.12.2026 | search: neue Felder `volume24hUsd`, `listedOnCoinGecko`; Sortierung gegen Nachahmer. Report: Haupt-Pool = meistes Handelsvolumen (Fake-Pools), Tokens < 24 h / GT-Score < 30 / Crash > 50 % / ≥ 2 rote Flaggen → `high`. |

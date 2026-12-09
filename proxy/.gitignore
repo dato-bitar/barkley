@@ -1,0 +1,6 @@
+# Local-only files of the backend
+.dev.vars
+.wrangler/
+wrangler-dev.log
+node_modules/
+coverage/

@@ -1,0 +1,304 @@
+import type { PoolAttributes, TokenInfoAttributes } from '../risk/types'
+
+export type CoinGeckoPlan = 'demo' | 'pro'
+
+const BASE_URL: Record<CoinGeckoPlan, string> = {
+  demo: 'https://api.coingecko.com/api/v3',
+  pro: 'https://pro-api.coingecko.com/api/v3',
+}
+const KEY_HEADER: Record<CoinGeckoPlan, string> = {
+  demo: 'x-cg-demo-api-key',
+  pro: 'x-cg-pro-api-key',
+}
+
+export class UpstreamError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'UpstreamError'
+  }
+}
+
+export interface SearchHit {
+  address: string
+  name: string | null
+  symbol: string | null
+  imageUrl: string | null
+  poolName: string
+  liquidityUsd: number | null
+  volume24hUsd: number | null
+  /** Listed on CoinGecko's main site (reviewed). Impersonators almost never are. */
+  listedOnCoinGecko: boolean
+}
+
+export interface OhlcvPoint {
+  /** Unix seconds. */
+  t: number
+  /** Close price in USD. */
+  c: number
+}
+
+export type ChartRange = '24h' | '48h' | '7d' | '30d'
+export const CHART_RANGES: readonly ChartRange[] = ['24h', '48h', '7d', '30d']
+
+// Hourly for short ranges, 4-hourly for a week, daily for a month (API request D).
+const OHLCV_QUERY: Record<ChartRange, string> = {
+  '24h': 'hour?aggregate=1&limit=24',
+  '48h': 'hour?aggregate=1&limit=48',
+  '7d': 'hour?aggregate=4&limit=42',
+  '30d': 'day?aggregate=1&limit=30',
+}
+
+export type PoolList = 'trending' | 'new'
+
+export interface ListedPool {
+  pool: PoolAttributes
+  token: { address: string; name: string | null; symbol: string | null; imageUrl: string | null }
+}
+
+export interface Trade {
+  /** Unix seconds. */
+  t: number
+  kind: 'buy' | 'sell'
+  amountUsd: number
+  wallet: string
+  txHash: string
+}
+
+export interface CoinGeckoClient {
+  tokenInfo(mint: string): Promise<TokenInfoAttributes>
+  tokenPools(mint: string): Promise<PoolAttributes[]>
+  searchPools(query: string): Promise<SearchHit[]>
+  poolOhlcv(pool: string, mint: string, range?: ChartRange): Promise<OhlcvPoint[]>
+  listPools(list: PoolList): Promise<ListedPool[]>
+  poolTrades(pool: string, mint: string): Promise<Trade[]>
+}
+
+interface IncludedToken {
+  name: string
+  symbol: string
+  image_url: string | null
+  coingecko_coin_id?: string | null
+}
+
+interface TradeAttributes {
+  block_timestamp: string
+  kind: string
+  volume_in_usd: string
+  tx_from_address: string
+  tx_hash: string
+  is_anomalous?: boolean
+}
+
+export interface MemoryCacheEntry {
+  expiresAt: number
+  /** Response body, or null for a remembered 404 (unknown tokens are probed repeatedly). */
+  body: string | null
+}
+
+export interface ClientOptions {
+  apiKey: string
+  plan: CoinGeckoPlan
+  fetch: typeof fetch
+  /**
+   * Per-isolate cache. The Cloudflare Cache API is a no-op on *.workers.dev and each cache call would
+   * count as a subrequest (free plan: 50 per request), so this is the only cache.
+   */
+  memoryCache?: Map<string, MemoryCacheEntry>
+  /** Requests already on their way; concurrent callers share them instead of spending quota twice. */
+  inFlight?: Map<string, Promise<string | null>>
+}
+
+const MEMORY_CACHE_MAX = 500
+const NOT_FOUND_TTL_SECONDS = 60
+const UPSTREAM_TIMEOUT_MS = 8_000
+
+function rememberInMemory(memory: Map<string, MemoryCacheEntry>, key: string, entry: MemoryCacheEntry): void {
+  memory.delete(key) // re-insert so eviction order reflects the latest write
+  if (memory.size >= MEMORY_CACHE_MAX) {
+    const oldest = memory.keys().next().value
+    if (oldest !== undefined) memory.delete(oldest)
+  }
+  memory.set(key, entry)
+}
+
+interface JsonApiResource<T> {
+  id: string
+  attributes: T
+  relationships?: Record<string, { data: { id: string } | null } | undefined>
+}
+
+interface JsonApiDocument<T, I = unknown> {
+  data: T
+  included?: JsonApiResource<I>[]
+}
+
+export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
+  /** Fetches the raw body; null means 404 (remembered briefly). Other failures throw and are never cached. */
+  async function fetchBody(path: string, ttlSeconds: number): Promise<string | null> {
+    const response = await options.fetch(`${BASE_URL[options.plan]}${path}`, {
+      headers: { accept: 'application/json', [KEY_HEADER[options.plan]]: options.apiKey },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    })
+    const now = Date.now()
+    if (response.status === 404) {
+      if (options.memoryCache) {
+        rememberInMemory(options.memoryCache, path, { body: null, expiresAt: now + NOT_FOUND_TTL_SECONDS * 1000 })
+      }
+      return null
+    }
+    if (!response.ok) throw new UpstreamError(response.status, `CoinGecko responded ${response.status} for ${path}`)
+    const body = await response.text()
+    if (options.memoryCache) rememberInMemory(options.memoryCache, path, { body, expiresAt: now + ttlSeconds * 1000 })
+    return body
+  }
+
+  async function loadBody(path: string, ttlSeconds: number): Promise<string | null> {
+    const remembered = options.memoryCache?.get(path)
+    if (remembered && remembered.expiresAt > Date.now()) return remembered.body
+    const pending = options.inFlight?.get(path)
+    if (pending) return pending
+    const request = fetchBody(path, ttlSeconds).finally(() => options.inFlight?.delete(path))
+    options.inFlight?.set(path, request)
+    return request
+  }
+
+  async function get<T>(path: string, ttlSeconds: number): Promise<T> {
+    const body = await loadBody(path, ttlSeconds)
+    if (body === null) throw new UpstreamError(404, `CoinGecko responded 404 for ${path}`)
+    return JSON.parse(body) as T
+  }
+
+  return {
+    async tokenInfo(mint) {
+      const doc = await get<JsonApiDocument<JsonApiResource<TokenInfoAttributes>>>(
+        `/onchain/networks/solana/tokens/${mint}/info`,
+        600,
+      )
+      return doc.data.attributes
+    },
+
+    async tokenPools(mint) {
+      try {
+        const doc = await get<JsonApiDocument<JsonApiResource<PoolAttributes>[]>>(
+          `/onchain/networks/solana/tokens/${mint}/pools?page=1`,
+          60,
+        )
+        return doc.data.map((pool) => ({
+          ...pool.attributes,
+          base_token_address: pool.relationships?.base_token?.data?.id.replace(/^solana_/, '') ?? null,
+        }))
+      } catch (error: unknown) {
+        // A token without any indexed pool is a valid (and risky) state, not an error.
+        if (error instanceof UpstreamError && error.status === 404) return []
+        throw error
+      }
+    },
+
+    async searchPools(query) {
+      const doc = await get<JsonApiDocument<JsonApiResource<PoolAttributes>[], IncludedToken>>(
+        `/onchain/search/pools?query=${encodeURIComponent(query)}&network=solana&include=base_token`,
+        120,
+      )
+      return toSearchHits(doc)
+    },
+
+    async poolOhlcv(pool, mint, range = '48h') {
+      const doc = await get<JsonApiDocument<{ attributes: { ohlcv_list: number[][] } }>>(
+        `/onchain/networks/solana/pools/${pool}/ohlcv/${OHLCV_QUERY[range]}&currency=usd&token=${mint}`,
+        300,
+      )
+      return doc.data.attributes.ohlcv_list
+        .map(([t, , , , c]) => ({ t: Number(t), c: Number(c) }))
+        .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.c))
+        .sort((a, b) => a.t - b.t)
+    },
+
+    async listPools(list) {
+      const path = list === 'new' ? 'new_pools' : 'trending_pools'
+      const doc = await get<JsonApiDocument<JsonApiResource<PoolAttributes>[], IncludedToken>>(
+        `/onchain/networks/solana/${path}?include=base_token&page=1`,
+        120,
+      )
+      return toListedPools(doc)
+    },
+
+    async poolTrades(pool, mint) {
+      const doc = await get<JsonApiDocument<JsonApiResource<TradeAttributes>[]>>(
+        `/onchain/networks/solana/pools/${pool}/trades?token=${mint}`,
+        30,
+      )
+      return doc.data.map((trade) => toTrade(trade.attributes)).filter((trade): trade is Trade => trade !== null)
+    },
+  }
+}
+
+function toListedPools(doc: JsonApiDocument<JsonApiResource<PoolAttributes>[], IncludedToken>): ListedPool[] {
+  const tokens = new Map((doc.included ?? []).map((t) => [t.id, t.attributes]))
+  return doc.data.flatMap((pool) => {
+    const tokenId = pool.relationships?.base_token?.data?.id
+    if (!tokenId?.startsWith('solana_')) return []
+    const address = tokenId.slice('solana_'.length)
+    const token = tokens.get(tokenId)
+    return [
+      {
+        pool: { ...pool.attributes, base_token_address: address },
+        token: {
+          address,
+          name: token?.name ?? null,
+          symbol: token?.symbol ?? null,
+          imageUrl: token?.image_url ?? null,
+        },
+      },
+    ]
+  })
+}
+
+function toTrade(attributes: TradeAttributes): Trade | null {
+  if (attributes.is_anomalous) return null
+  const t = Date.parse(attributes.block_timestamp) / 1000
+  const amountUsd = Number(attributes.volume_in_usd)
+  if (!Number.isFinite(t) || !Number.isFinite(amountUsd)) return null
+  if (attributes.kind !== 'buy' && attributes.kind !== 'sell') return null
+  return { t, kind: attributes.kind, amountUsd, wallet: attributes.tx_from_address, txHash: attributes.tx_hash }
+}
+
+function toSearchHits(doc: JsonApiDocument<JsonApiResource<PoolAttributes>[], IncludedToken>): SearchHit[] {
+  const tokens = new Map((doc.included ?? []).map((t) => [t.id, t.attributes]))
+  const byToken = new Map<string, SearchHit>()
+  for (const pool of doc.data) {
+    const tokenId = pool.relationships?.base_token?.data?.id
+    if (!tokenId?.startsWith('solana_')) continue
+    const address = tokenId.slice('solana_'.length)
+    const hit: SearchHit = {
+      address,
+      name: tokens.get(tokenId)?.name ?? null,
+      symbol: tokens.get(tokenId)?.symbol ?? null,
+      imageUrl: tokens.get(tokenId)?.image_url ?? null,
+      poolName: pool.attributes.name,
+      liquidityUsd: finiteOrNull(pool.attributes.reserve_in_usd),
+      volume24hUsd: finiteOrNull(pool.attributes.volume_usd?.h24),
+      listedOnCoinGecko: !!tokens.get(tokenId)?.coingecko_coin_id,
+    }
+    const existing = byToken.get(address)
+    if (!existing || compareHits(hit, existing) < 0) byToken.set(address, hit)
+  }
+  return [...byToken.values()].sort(compareHits)
+}
+
+function finiteOrNull(value: string | null | undefined): number | null {
+  const n = Number(value)
+  return value !== null && value !== undefined && Number.isFinite(n) ? n : null
+}
+
+/**
+ * Impersonator tokens ("Bonk" clones) fake liquidity and even volume (wash trading), so search ranks
+ * CoinGecko-listed tokens first, then by 24h volume, then liquidity. Best first.
+ */
+function compareHits(a: SearchHit, b: SearchHit): number {
+  if (a.listedOnCoinGecko !== b.listedOnCoinGecko) return a.listedOnCoinGecko ? -1 : 1
+  const byVolume = (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)
+  return byVolume !== 0 ? byVolume : (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0)
+}
