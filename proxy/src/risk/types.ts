@@ -119,6 +119,8 @@ export interface RiskReport {
   risk: RiskLevel
   /** 0 (worst) – 100 (best), computed from all signals with known data. */
   score: number
+  /** One sentence, at most 70 characters: the 1–2 main reasons with numbers (for the verdict card). */
+  headline: string
   summary: string
   signals: Signal[]
   market: MarketSnapshot

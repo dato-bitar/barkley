@@ -32,7 +32,7 @@ const memoryCache = new Map<string, MemoryCacheEntry>()
 const inFlight = new Map<string, Promise<string | null>>()
 const radarCache = new Map<string, RadarCacheEntry>()
 const authorityCache: NonNullable<ReaderOptions['cache']> = new Map()
-const DEFAULT_SOLANA_RPC = 'https://api.mainnet-beta.solana.com'
+const DEFAULT_SOLANA_RPC = 'https://solana-rpc.publicnode.com'
 
 function planFrom(env: Env): CoinGeckoPlan {
   return env.CG_PLAN === 'pro' ? 'pro' : 'demo'

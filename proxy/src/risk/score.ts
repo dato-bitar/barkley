@@ -12,6 +12,7 @@ import {
   socialsSignal,
   topHoldersSignal,
 } from './signals'
+import { buildHeadline } from './headline'
 import { buildLinks } from './links'
 import type {
   ImpersonatedToken,
@@ -216,6 +217,7 @@ export function buildReport(
     imageUrl: info.image_url ?? null,
     risk,
     score,
+    headline: buildHeadline({ risk, signals, impersonates, unverifiedOriginal, enoughData: hasEnoughData(signals) }),
     summary: unverifiedOriginal ? UNVERIFIED_ORIGINAL_SUMMARY : summarize(risk, signals, impersonates),
     signals,
     market: buildMarket(

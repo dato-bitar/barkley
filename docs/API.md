@@ -47,6 +47,7 @@ Kern der App: Risiko-Urteil zu einem Token.
   "name": "Bonk", "symbol": "Bonk", "imageUrl": "https://…",
   "risk": "low",            // 'low' | 'medium' | 'high'  → Ampel grün/gelb/rot
   "score": 89,              // 0–100, höher = besser
+  "headline": "No red flags in CoinGecko data.",   // ≤ 70 Zeichen, 1–2 wichtigste Gründe mit Zahl (Urteils-Fläche)
   "summary": "No major red flags in CoinGecko onchain data. …",
   "signals": [              // immer 11 Stück, feste Reihenfolge (s. u.)
     { "id": "liquidity", "label": "Money in the trading pools", "status": "good",
@@ -191,6 +192,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 | Datum | Änderung |
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
+| 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
 | 09.12.2026 | Kalibrierung Lauf 2: `market.liquidityUsd` (und Signal `liquidity`) = **Summe aller Pools gegen SOL/USDC/USDT** statt nur des umsatzstärksten Pools (Label jetzt „Money in the trading pools“). Mint-/Freeze-Rechte werden direkt aus der Solana-Chain gelesen, wenn CoinGecko keine Daten hat (Token-2022, z. B. PYUSD). |
 | 09.12.2026 | Barks-Review-Fixes: Snapshot-Felder `poolAddress`, `alertedRisk`, `calmChecks` (unverändert zurückschicken), stabile `id`, Entprellung, kein Rug bei Pool-Wechsel/fehlenden Daten. Batch + Barks kosten 2 Einheiten pro Token. |
 | 09.12.2026 | Neu: `POST /v1/barks` (Request G, Lite-Variante ohne Push-Server) |

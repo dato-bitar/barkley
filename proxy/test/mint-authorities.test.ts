@@ -59,6 +59,32 @@ describe('mint authorities from the chain', () => {
     const { read, fetchFn } = reader({}, 429)
     expect(await read(PYUSD)).toBeNull()
     await read(PYUSD)
+    // Two lookups, each with one retry for the rate limit, and nothing cached in between.
+    expect(fetchFn).toHaveBeenCalledTimes(4)
+  })
+
+  it('retries once after a hiccup (timeout, rate limit, server error) and then succeeds', async () => {
+    let calls = 0
+    const fetchFn = vi.fn(async () =>
+      ++calls === 1
+        ? new Response('{}', { status: 503 })
+        : new Response(JSON.stringify(rpcAnswer(TOKEN_2022, null, null))),
+    )
+    const read = createMintAuthorityReader({ fetch: fetchFn as unknown as typeof fetch, rpcUrl: RPC })
+    expect(await read(PYUSD)).toEqual({ mintAuthority: false, freezeAuthority: false })
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not retry a refusal that will not change (403 from the public RPC for Cloudflare)', async () => {
+    const { read, fetchFn } = reader({}, 403)
+    expect(await read(PYUSD)).toBeNull()
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not cache "not a mint" answers, so a transient oddity cannot stick for 10 minutes', async () => {
+    const { read, fetchFn } = reader({ result: { value: null } })
+    await read(PYUSD)
+    await read(PYUSD)
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 

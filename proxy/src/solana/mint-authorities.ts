@@ -21,7 +21,7 @@ export type MintAuthorityReader = (mint: string) => Promise<MintAuthorities | nu
 export interface ReaderOptions {
   fetch: typeof fetch
   rpcUrl: string
-  cache?: Map<string, { expiresAt: number; value: MintAuthorities | null }>
+  cache?: Map<string, { expiresAt: number; value: MintAuthorities }>
 }
 
 interface ParsedMintAccount {
@@ -42,29 +42,48 @@ function parseAuthorities(body: ParsedMintAccount): MintAuthorities | null {
   return { mintAuthority: mintAuthority !== null, freezeAuthority: freezeAuthority !== null }
 }
 
+type Attempt = { value: MintAuthorities | null; retry: boolean }
+
+async function lookupOnce(options: ReaderOptions, mint: string): Promise<Attempt> {
+  try {
+    const response = await options.fetch(options.rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'getAccountInfo',
+        params: [mint, { encoding: 'jsonParsed' }],
+      }),
+      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+    })
+    if (!response.ok) {
+      console.error('solana rpc refused', response.status, mint)
+      // 4xx other than rate limiting will not get better on a retry.
+      return { value: null, retry: response.status === 429 || response.status >= 500 }
+    }
+    const body = (await response.json()) as ParsedMintAccount & { error?: { message?: string } }
+    if (body.error) {
+      console.error('solana rpc error', body.error.message, mint)
+      return { value: null, retry: true }
+    }
+    return { value: parseAuthorities(body), retry: false }
+  } catch (error: unknown) {
+    console.error('solana rpc failed', error instanceof Error ? error.message : String(error), mint)
+    return { value: null, retry: true }
+  }
+}
+
 export function createMintAuthorityReader(options: ReaderOptions): MintAuthorityReader {
   return async (mint) => {
     const cached = options.cache?.get(mint)
     if (cached && cached.expiresAt > Date.now()) return cached.value
-    let value: MintAuthorities | null = null
-    try {
-      const response = await options.fetch(options.rpcUrl, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'getAccountInfo',
-          params: [mint, { encoding: 'jsonParsed' }],
-        }),
-        signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
-      })
-      if (!response.ok) return null // do not cache outages
-      value = parseAuthorities((await response.json()) as ParsedMintAccount)
-    } catch {
-      return null // the chain lookup is a bonus; the report still works without it
-    }
-    if (options.cache) {
+    // One retry for timeouts, rate limits and server hiccups (seen on public RPCs); the report works either way.
+    let attempt = await lookupOnce(options, mint)
+    if (attempt.retry) attempt = await lookupOnce(options, mint)
+    const value = attempt.value
+    // Only real answers are cached. A remembered "nothing found" once hid a bug for a whole calibration run.
+    if (options.cache && value) {
       if (options.cache.size >= CACHE_MAX) options.cache.delete(options.cache.keys().next().value as string)
       options.cache.set(mint, { expiresAt: Date.now() + CACHE_TTL_MS, value })
     }

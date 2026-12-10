@@ -5,6 +5,9 @@ compatibility_date = "2026-11-01"
 [vars]
 # "demo" for a free CoinGecko Demo key, "pro" for the hackathon Analyst key.
 CG_PLAN = "demo"
+# Solana RPC for reading mint/freeze authorities. The public api.mainnet-beta endpoint answers Cloudflare Workers with
+# 403, so we use PublicNode (free, no key). Replace with a private RPC (e.g. Helius) for production traffic.
+SOLANA_RPC_URL = "https://solana-rpc.publicnode.com"
 
 # 60 requests per minute per IP.
 [[ratelimits]]

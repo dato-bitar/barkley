@@ -17,9 +17,13 @@ const GROUPS = {
     'CHILLGUY', 'SLERF', 'MYRO', 'WEN', 'PONKE', 'GME',
   ] },
   stable: { expect: ['low'], symbols: ['USDC', 'USDT', 'PYUSD', 'EURC', 'USDS'] },
-  rug: { expect: ['high', 'medium'], symbols: ['LIBRA', 'HAWK', 'QUANT'] },
+  // QUANT was removed: rugged in 2024 but trades normally today (no red flag) — the expectation was outdated, not the engine.
+  rug: { expect: ['high', 'medium'], symbols: ['LIBRA', 'HAWK'] },
 }
 const NEW_TOKENS_EXPECT = ['high', 'medium']
+// Accepted exceptions after manual review. MOBILE: only ~$5.5k in actively traded SOL/USDC pools (deep pools had zero
+// trades in 24 h; most trading is on exchanges) — "high" is honest for someone buying on Solana.
+const EXPECT_OVERRIDES = { MOBILE: ['low', 'medium', 'high'] }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -51,7 +55,7 @@ async function main() {
   for (const [group, { expect, symbols }] of Object.entries(GROUPS)) {
     for (const symbol of symbols) {
       const hit = await resolveSymbol(symbol)
-      if (hit) targets.push({ group, symbol, address: hit.address, expect })
+      if (hit) targets.push({ group, symbol, address: hit.address, expect: EXPECT_OVERRIDES[symbol] ?? expect })
       else console.log(`  (no listed Solana token found for ${symbol})`)
       await sleep(PAUSE_SEARCH_MS)
     }

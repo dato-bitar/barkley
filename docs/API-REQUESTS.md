@@ -80,7 +80,7 @@ Vorlage:
 - Notizen: Speichert nur Push-Token, Wallet-Adresse, Mints, Einstellungen. Push-Token im Frontend über `expo-notifications`.
 
 ## H. Kurze Erklärung fürs Urteil
-- Status: offen
+- Status: ✅ erledigt (10.12.) — Feld `headline` im Report, siehe API.md. Test prüft ≤ 70 Zeichen für alle 11×11 Signal-Paare (rot/gelb).
 - Für welche Seite / welchen Zweck: Token Report, Urteils-Fläche. Das Urteil muss ohne Scrollen sichtbar sein; dort ist Platz für höchstens 2 Zeilen (~70 Zeichen).
 - Welche Daten genau: neues Feld in `RiskReport`: `headline: string` — ein Satz, höchstens 70 Zeichen, nennt die 1–2 wichtigsten Gründe mit Zahl, z. B. „The creator can still print more, and 10 wallets own 78%.“ bzw. bei low „No red flags in CoinGecko data.“. `summary` bleibt wie bisher (wird weiter unten gezeigt).
 - Wie oft: mit jedem Report
