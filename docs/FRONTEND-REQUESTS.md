@@ -32,6 +32,8 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - `docs/SUBMISSION.md`: alle Felder fürs Einreichungsformular + Checkliste + Video-Sprechtext (folgt deinem Plan, Abschnitt 7).
 - `.github/workflows/proxy.yml`: GitHub führt die Backend-Tests bei jeder Änderung aus.
 - Finale APK: `reactNativeArchitectures=arm64-v8a,x86_64` (Emulator der Jury) und `.env` auf den Produktions-Server.
+- Lizenz (10.12., mit dem Nutzer entschieden): eigener Code AGPL-3.0-only, Template-Teile Apache-2.0, Name/Logo/Maskottchen
+  alle Rechte vorbehalten (siehe `NOTICE`). Bitte in der App-`package.json` `"license": "AGPL-3.0-only"` ergänzen.
 
 ## 8. Analyst-Key ist aktiv — Request E live
 - Status: Daten-Teil ✅ (10.12.), UI folgt

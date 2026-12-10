@@ -1,0 +1,15 @@
+Barkley
+Copyright (C) 2026 dato-bitar and the Barkley contributors
+
+Barkley's own code is licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only), see LICENSE.
+That includes the backend in proxy/, the app features in src/features/barkley/, and all other files written for Barkley.
+
+Portions of this repository are derived from the Solana Mobile templates (expo-kit-wallet), created with
+`npx solana-mobile create`, Copyright Solana Mobile, licensed under the Apache License 2.0 (see LICENSES/Apache-2.0.txt).
+Those files were modified for Barkley (renamed, restructured, extended). The Apache License 2.0 continues to apply to
+the template-derived portions.
+
+Name and brand: "Barkley", the Barkley logo and the Barkley mascot artwork are not licensed under the AGPL or the
+Apache License. All rights reserved. Forks must use a different name and artwork.
+
+Data by CoinGecko API (https://www.coingecko.com/en/api). CoinGecko data is subject to CoinGecko's own terms.

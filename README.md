@@ -93,3 +93,10 @@ Everything here was built from 9 December 2026, starting from the official Solan
 ---
 
 Data by [CoinGecko API](https://www.coingecko.com/en/api).
+
+## License
+
+Barkley's own code is open source under **AGPL-3.0-only** ([`LICENSE`](LICENSE)) — anyone can read and verify what a
+wallet-connected security app does. Parts derived from the Solana Mobile template stay under Apache-2.0
+([`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)). The name "Barkley", the logo and the mascot artwork are not
+covered by these licenses; all rights reserved. Details: [`NOTICE`](NOTICE).
