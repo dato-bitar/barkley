@@ -41,10 +41,3 @@ export function walletConnectErrorText(error: unknown): string {
 export function isSignInUnsupported(error: unknown): boolean {
   return errorMessage(error).toLowerCase().includes('sign in result not retrieved')
 }
-
-/** Looking up a .skr name fails for its own reasons; the user should hear which. */
-export function skrLookupErrorText(error: unknown): string {
-  const message = errorMessage(error).toLowerCase()
-  if (message.includes('nft')) return 'That name is wrapped as an NFT, which Barkley cannot read yet.'
-  return 'Barkley could not look that name up. Check the spelling, or try again.'
-}

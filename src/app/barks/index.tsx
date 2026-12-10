@@ -7,6 +7,6 @@ export default function Barks() {
   // Barks is a tab root now. The tokens you hold are checked for changes, not only your favorites.
   const { account } = useMobileWallet()
   const holdings = useWalletHoldings(account?.address ?? null)
-  const walletMints = (holdings.data ?? []).slice(0, MAX_HOLDINGS).map((holding) => holding.mint)
+  const walletMints = (holdings.data?.items ?? []).slice(0, MAX_HOLDINGS).map((holding) => holding.mint)
   return <BarksScreen showBack={false} walletMints={walletMints} />
 }

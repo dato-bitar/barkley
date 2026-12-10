@@ -1,12 +1,10 @@
-// Two things the Wallet tab needs from the chain: a wallet that proved it is yours, and a .skr name resolved.
-import { resolveSkrDomain } from '@solana-mobile/skr-domain'
+// What the Wallet tab needs from the chain: a wallet that proved it is yours.
 import type { Address } from '@solana/kit'
 import { useMutation } from '@tanstack/react-query'
 import { type SignInPayload, type SolanaClusterId, useMobileWallet } from '@wallet-ui/react-native-kit'
 
 import { isSignInUnsupported } from '@/features/barkley/util/wallet-errors'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
-import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
 import { APP_DOMAIN, APP_URI, EXPIRES_AT_SECONDS } from '@/features/wallet/util/create-sign-in-payload'
 import { createSignInSession } from '@/features/wallet/util/create-sign-in-session'
 
@@ -65,14 +63,4 @@ export function useGuardSignIn() {
   })
 
   return { account, signIn: mutation }
-}
-
-/**
- * Resolves "alice.skr" to the wallet that owns it. `null` data means the name is not registered,
- * has expired, or is not a `.skr` name — not an error.
- */
-export function useSkrLookup() {
-  return useMutation({
-    mutationFn: async (name: string) => await resolveSkrDomain(mainnetRpc, name),
-  })
 }

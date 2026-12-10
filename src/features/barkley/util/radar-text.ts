@@ -15,7 +15,7 @@ export function radarCountText(high: number, total: number): string {
 }
 
 /** The first sentence of a reason, without its full stop: "Only $2 in its trading pools". */
-function firstSentence(text: string): string | null {
+export function firstSentence(text: string): string | null {
   const sentence =
     text
       .trim()

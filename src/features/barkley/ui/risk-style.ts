@@ -3,7 +3,10 @@ import type { RiskLevel, SignalStatus } from '@/features/barkley/data-access/bar
 // The price formatter is pure text work and lives with the other formatters, so it can be unit tested.
 export { formatPrice } from '@/features/barkley/util/format'
 
-export const RISK_STYLE: Record<RiskLevel, { color: string; label: string; icon: 'alert-circle' | 'warning' | 'shield-checkmark' }> = {
+export const RISK_STYLE: Record<
+  RiskLevel,
+  { color: string; label: string; icon: 'alert-circle' | 'warning' | 'shield-checkmark' }
+> = {
   high: { color: '#DC2626', icon: 'alert-circle', label: 'High risk' },
   medium: { color: '#D97706', icon: 'warning', label: 'Medium risk' },
   low: { color: '#16A34A', icon: 'shield-checkmark', label: 'Low risk' },

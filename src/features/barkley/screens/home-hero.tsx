@@ -1,13 +1,10 @@
 // The blue top of the start page: who you are (opens the side drawer), Barkley big in the middle, and his question.
-import type { Address } from '@solana/kit'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Image, StyleSheet, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
-import { shortAddress } from '@/features/barkley/ui/risk-style'
-import { AppText, Icon, Stage, Tap } from '@/features/ui'
-import { color, radius, space } from '@/features/ui/theme'
-import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
+import { AccountButton } from '@/features/barkley/ui/account-button'
+import { AppText, Stage } from '@/features/ui'
+import { color, radius } from '@/features/ui/theme'
 
 const HERO = require('../../../../assets/barkley/hero-ready.png')
 
@@ -20,31 +17,6 @@ const UNDER_TITLE = 20
 /** Where his fade starts and ends, measured from the top of the picture. */
 const FADE_FROM = 0.52
 const FADE_TO = 0.78
-const AVATAR = 36
-
-function AccountName({ address }: { address: Address }) {
-  const skr = useGetPrimarySkrDomain(address)
-  return (
-    <AppText numberOfLines={1} style={styles.name} variant="rowTitle">
-      {skr.data ?? shortAddress(address)}
-    </AppText>
-  )
-}
-
-/** Avatar and name; without a wallet just the avatar. Either way it opens the drawer. */
-function AccountButton({ onPress }: { onPress: () => void }) {
-  const { account } = useMobileWallet()
-  return (
-    <Tap accessibilityLabel="Open menu: profile, favorites, settings, accounts" onPress={onPress}>
-      <View style={styles.account}>
-        <View style={styles.avatar}>
-          <Icon color={color.ink} name="user" size={18} />
-        </View>
-        {account ? <AccountName address={account.address} /> : null}
-      </View>
-    </Tap>
-  )
-}
 
 /** Barkley fades into the blue towards the title, so the title stays readable in front of him. */
 function Hero() {
@@ -79,15 +51,6 @@ export function HomeHero({ onOpenDrawer }: { onOpenDrawer: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  account: { alignItems: 'center', flexDirection: 'row', gap: space.sm, maxWidth: 220 },
-  avatar: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderRadius: radius.full,
-    height: AVATAR,
-    justifyContent: 'center',
-    width: AVATAR,
-  },
   body: { alignItems: 'center', paddingTop: ABOVE_TITLE },
   hero: {
     height: HERO_SIZE,
@@ -98,6 +61,5 @@ const styles = StyleSheet.create({
     width: HERO_SIZE,
   },
   heroImage: { height: HERO_SIZE, width: HERO_SIZE },
-  name: { flexShrink: 1 },
   title: { textAlign: 'center' },
 })

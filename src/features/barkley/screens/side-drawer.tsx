@@ -8,8 +8,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } f
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { useSelectAccount } from '@/features/barkley/data-access/use-select-account'
 import { shortAddress } from '@/features/barkley/ui/risk-style'
-import { walletConnectErrorText } from '@/features/barkley/util/wallet-errors'
 import { AppText, Icon, Tap } from '@/features/ui'
 import type { IconName } from '@/features/ui/generated/icons'
 import { color, motion, radius, space, type as typeScale } from '@/features/ui/theme'
@@ -88,56 +88,30 @@ function Who({ address }: { address: Address }) {
 }
 
 function Accounts({ onDone }: { onDone: () => void }) {
-  const { account, accounts, connect, disconnect, store } = useMobileWallet()
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  /** One wallet round trip at a time: a second tap would open a second wallet session and fail. */
-  const run = async (action: () => Promise<unknown>) => {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      onDone()
-    } catch (caught: unknown) {
-      setError(walletConnectErrorText(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /** The wallet authorized several accounts: picking one makes it the selected account of that authorization. */
-  const select = (address: Address) =>
-    run(async () => {
-      const auth = await store.fetch()
-      const next = auth?.accounts.find((item) => item.address === address)
-      if (!auth || !next) throw new Error('This account is no longer authorized.')
-      await store.persist({ ...auth, selectedAccount: next })
-    })
+  const wallet = useSelectAccount(onDone)
 
   return (
     <View style={styles.section}>
       <AppText color={color.muted} variant="label">
         Accounts
       </AppText>
-      {(accounts ?? []).map((item) => (
+      {wallet.accounts.map((item) => (
         <Tap
           accessibilityLabel={`Use ${shortAddress(item.address)}`}
           key={item.address}
-          onPress={() => void select(item.address)}
+          onPress={() => wallet.select(item.address)}
         >
           <View style={styles.accountRow}>
             <AppText style={[typeScale.mono, styles.grow]}>{item.label ?? shortAddress(item.address)}</AppText>
-            {item.address === account?.address ? <Icon color={color.ink} name="check" size={20} /> : null}
+            {item.address === wallet.account?.address ? <Icon color={color.ink} name="check" size={20} /> : null}
           </View>
         </Tap>
       ))}
-      <Item icon="wallet" label="Use another wallet" onPress={() => void run(connect)} />
-      <Item icon="back" label="Sign out" onPress={() => void run(disconnect)} tint={color.high} />
-      {error ? (
+      <Item icon="wallet" label="Use another wallet" onPress={wallet.connectOther} />
+      <Item icon="back" label="Sign out" onPress={wallet.signOut} tint={color.high} />
+      {wallet.error ? (
         <AppText color={color.high} variant="caption">
-          {error}
+          {wallet.error}
         </AppText>
       ) : null}
     </View>

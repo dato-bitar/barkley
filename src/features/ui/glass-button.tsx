@@ -1,4 +1,5 @@
-// A glass circle on the stage: back, share, bell. 44 wide, translucent white, no fill of its own.
+// A circle with one symbol: back, share, bell, switch wallet. 44 wide. On a coloured stage it is glass;
+// on the off-white paper there is nothing to shine through, so `surface` fills it grey instead.
 import { StyleSheet, View } from 'react-native'
 
 import type { IconName } from '@/features/ui/generated/icons'
@@ -18,6 +19,7 @@ export function GlassButton({
   label,
   onDark,
   onPress,
+  surface = false,
 }: {
   /** A count; nothing is drawn below 1. */
   badge?: number
@@ -26,16 +28,19 @@ export function GlassButton({
   label: string
   onDark?: boolean
   onPress?: () => void
+  /** Filled grey instead of glass, for the circles that sit on the paper. */
+  surface?: boolean
 }) {
   const stageIsDark = useOnDark()
-  const dark = onDark ?? stageIsDark
+  const dark = !surface && (onDark ?? stageIsDark)
   const count = badge && badge > 0 ? badge : null
 
   return (
     <Tap
       accessibilityLabel={count ? `${label}, ${count} unread` : label}
-      background={dark ? color.glassOnDark : color.glassOnLight}
+      background={surface ? color.surface : dark ? color.glassOnDark : color.glassOnLight}
       onPress={onPress}
+      pressedBackground={surface ? color.surfacePressed : undefined}
       style={styles.circle}
     >
       <Icon color={dark ? color.white : color.ink} name={icon} size={ICON} />

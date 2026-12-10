@@ -75,7 +75,7 @@ function Alerts({ heldMints, reports }: { heldMints: string[]; reports: Map<stri
 function Holdings({ owner }: { owner: Address }) {
   const router = useRouter()
   const holdings = useWalletHoldings(owner)
-  const mints = (holdings.data ?? []).slice(0, MAX_HOLDINGS).map((holding) => holding.mint)
+  const mints = (holdings.data?.items ?? []).slice(0, MAX_HOLDINGS).map((holding) => holding.mint)
   const batch = useTokenReports(mints)
 
   if (holdings.isPending || (mints.length > 0 && batch.isPending)) return <SkeletonRows count={2} />

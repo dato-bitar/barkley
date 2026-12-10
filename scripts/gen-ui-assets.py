@@ -27,6 +27,8 @@ ICONS = {
     'arrowUp': ('arrow-up', 'bold'), 'globe': ('globe', 'bold'), 'broom': ('broom', 'bold'), 'sealCheck': ('seal-check', 'fill'),
     'copy': ('copy', 'bold'), 'star': ('star', 'bold'), 'starFill': ('star', 'fill'), 'gear': ('gear-six', 'bold'),
     'info': ('info', 'bold'), 'lock': ('lock-simple', 'bold'), 'trash': ('trash', 'bold'), 'refresh': ('arrow-clockwise', 'bold'),
+    # Switch wallet: two arrows pointing opposite ways, never the circular refresh arrow.
+    'switch': ('arrows-left-right', 'bold'),
     'high': ('warning-octagon', 'bold'), 'mid': ('warning', 'bold'), 'low': ('check-circle', 'bold'), 'unknown': ('question', 'bold'),
 }
 

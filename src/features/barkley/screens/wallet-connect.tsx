@@ -1,151 +1,100 @@
-// Nothing connected yet: one statement in the middle, one black button, and a way to look at any wallet.
-import { type Address, address } from '@solana/kit'
-import { useState } from 'react'
+// Nothing connected yet. The same build as the connected page: avatar top left, a card where the verdict
+// card will be, then the one black button. Checking a foreign wallet lives in the start page's search field.
+import type { Address } from '@solana/kit'
+import { StatusBar } from 'expo-status-bar'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { useSkrLookup } from '@/features/barkley/screens/wallet-session'
+import { AccountButton } from '@/features/barkley/ui/account-button'
+import { BarkleyCard } from '@/features/barkley/ui/barkley-card'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { SAMPLE_WALLET } from '@/features/barkley/util/wallet-sample'
-import { skrLookupErrorText } from '@/features/barkley/util/wallet-errors'
-import { parseWalletInput, walletInputHint } from '@/features/barkley/util/wallet-input'
-import { AppText, BarkleyHead, Button, SearchField, Sheet, Stage } from '@/features/ui'
+import { AppText, Button } from '@/features/ui'
 import { color, size, space } from '@/features/ui/theme'
 
-export interface WalletTargetView {
-  address: Address
-  /** The `.skr` name the user typed, when that is how we got here. */
-  name?: string
-}
-
-/** The address text is checked before it gets here, but a bad one must not throw. */
-function toAddress(value: string): Address | null {
-  try {
-    return address(value)
-  } catch {
-    return null
-  }
-}
-
-function Lookup({ onView }: { onView: (target: WalletTargetView) => void }) {
-  const [input, setInput] = useState('')
-  const lookup = useSkrLookup()
-  const target = parseWalletInput(input)
-  const hint = walletInputHint(input)
-
-  function submit() {
-    if (!target) return
-    lookup.reset()
-    if (target.kind === 'address') {
-      const owner = toAddress(target.address)
-      if (owner) onView({ address: owner })
-      return
-    }
-    lookup.mutate(target.name, {
-      onSuccess: (domain) => {
-        if (domain) onView({ address: domain.owner, name: target.name })
-      },
-    })
-  }
-
-  const notFound = lookup.isSuccess && lookup.data === null && target?.kind === 'skr'
-  const message = lookup.isPending
-    ? 'Sniffing out that name…'
-    : lookup.error
-      ? skrLookupErrorText(lookup.error)
-      : notFound
-        ? `No wallet owns ${target.name} yet.`
-        : hint
-
-  return (
-    <View style={{ gap: space.md }}>
-      <SearchField
-        onChangeText={(next) => {
-          setInput(next)
-          lookup.reset()
-        }}
-        onSubmit={submit}
-        placeholder="…or check any wallet or .skr name"
-        value={input}
-      />
-      {message ? (
-        <AppText color={color.muted} variant="caption">
-          {message}
-        </AppText>
-      ) : null}
-      {target ? (
-        <Button
-          label={target.kind === 'skr' ? `Check ${target.name}` : 'Check this wallet'}
-          loading={lookup.isPending}
-          onPress={submit}
-          variant="secondary"
-        />
-      ) : null}
-      <Button label="Try a sample wallet" onPress={() => onView({ address: SAMPLE_WALLET })} variant="text" />
-    </View>
-  )
-}
+/** Measured from the design: the card is taller than the verdict card, and he stands further out. */
+const CARD_HEIGHT = 210
+const DOG = { fadeHeight: 80, height: 230, overhang: 0.86, top: 12 }
+const TEXT_LEFT = 22
+const TEXT_TOP = 68
+/** The sentence stays left of him, whatever the phone's width. */
+const TEXT_WIDTH = 200
 
 export function WalletConnect({
   connecting,
   error,
   onConnect,
+  onOpenDrawer,
   onView,
 }: {
   connecting: boolean
   /** One friendly sentence, already written for the user. */
   error: string | null
   onConnect: () => void
-  onView: (target: WalletTargetView) => void
+  onOpenDrawer: () => void
+  onView: (owner: Address) => void
 }) {
   const insets = useSafeAreaInsets()
 
   return (
     <ScrollView
       contentContainerStyle={{ paddingBottom: size.dock + space.page + insets.bottom + space.section }}
-      keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: color.paper }}
+      style={styles.page}
     >
-      {/* The same build as every tab root: a title on the stage, the work on the sheet. */}
-      <Stage background={color.surface} bottomPad={space.section + space.lg}>
-        <AppText style={{ marginTop: space.md }} variant="title">
-          Wallet
-        </AppText>
-      </Stage>
-      <Sheet>
-        <View style={styles.sheet}>
-          <View style={styles.statement}>
-            <BarkleyHead pose="ready" size={size.barkleyCircle} />
-            <AppText style={styles.centered} variant="name">
-              Guard your wallet
-            </AppText>
-            <AppText color={color.muted} style={styles.centered} variant="body">
-              Connect your wallet and Barkley checks every token in it.
-            </AppText>
-          </View>
-
-          <View style={{ gap: space.md }}>
-            <Button
-              accessibilityHint="Opens your wallet app to prove the wallet is yours. Nothing is paid and nothing moves."
-              label="Connect wallet"
-              loading={connecting}
-              onPress={onConnect}
-            />
-            {error ? (
-              <AppText color={color.muted} style={styles.centered} variant="caption">
-                {error}
-              </AppText>
-            ) : null}
-          </View>
-
-          <Lookup onView={onView} />
+      <StatusBar style="dark" />
+      <View style={[styles.body, { paddingTop: insets.top }]}>
+        <View style={styles.top}>
+          <AccountButton onPaper onPress={onOpenDrawer} />
         </View>
-      </Sheet>
+        <BarkleyCard background={color.surface} dog={{ ...DOG, pose: 'ready' }} height={CARD_HEIGHT}>
+          <View style={styles.cardText}>
+            <AppText variant="name">Guard your</AppText>
+            <AppText variant="name">wallet</AppText>
+            <AppText color={color.muted} style={styles.cardNote} variant="caption">
+              Barkley checks every token in it.
+            </AppText>
+          </View>
+        </BarkleyCard>
+
+        <View style={styles.actions}>
+          <Button
+            accessibilityHint="Opens your wallet app to prove the wallet is yours. Nothing is paid and nothing moves."
+            label="Connect wallet"
+            loading={connecting}
+            onPress={onConnect}
+          />
+          <Button label="Try a sample wallet" onPress={() => onView(SAMPLE_WALLET)} variant="text" />
+        </View>
+
+        <View style={styles.fine}>
+          {error ? (
+            <AppText color={color.high} style={styles.centred} variant="caption">
+              {error}
+            </AppText>
+          ) : null}
+          <AppText color={color.muted} style={styles.centred} variant="caption">
+            Connecting asks you to sign one message.
+          </AppText>
+          <AppText color={color.muted} style={styles.centred} variant="caption">
+            It moves nothing and costs nothing.
+          </AppText>
+        </View>
+        <View style={styles.credit}>
+          <CoinGeckoCredit />
+        </View>
+      </View>
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  centered: { textAlign: 'center' },
-  sheet: { gap: space.section, paddingHorizontal: space.page, paddingTop: space.section },
-  statement: { alignItems: 'center', gap: space.lg },
+  actions: { gap: space.sm, marginTop: space.group },
+  body: { paddingHorizontal: space.page },
+  cardNote: { marginTop: space.sm },
+  cardText: { flex: 1, maxWidth: TEXT_LEFT + TEXT_WIDTH, paddingLeft: TEXT_LEFT, paddingTop: TEXT_TOP },
+  centred: { textAlign: 'center' },
+  credit: { marginTop: space.section },
+  fine: { gap: space.xs, marginTop: space.group },
+  page: { backgroundColor: color.paper, flex: 1 },
+  top: { height: size.buttonSmall, justifyContent: 'center', marginBottom: space.group, marginTop: space.xs },
 })

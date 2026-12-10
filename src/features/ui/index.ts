@@ -1,7 +1,9 @@
 // One door to the design: theme values, primitives and every building block.
 export * from '@/features/ui/barkley'
 export * from '@/features/ui/barkley-art'
+export * from '@/features/ui/bottom-sheet'
 export * from '@/features/ui/button'
+export * from '@/features/ui/checkbox'
 export * from '@/features/ui/chip'
 export * from '@/features/ui/data-bar'
 export * from '@/features/ui/dock'

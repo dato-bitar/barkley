@@ -4,7 +4,6 @@ import {
   isSignInUnsupported,
   isWalletCancelled,
   isWalletMissing,
-  skrLookupErrorText,
   walletConnectErrorText,
 } from '@/features/barkley/util/wallet-errors'
 
@@ -55,18 +54,5 @@ describe('walletConnectErrorText', () => {
   it('never leaks a code or a stack trace', () => {
     const text = walletConnectErrorText(new Error('JsonRpcError -32603 at Object.<anonymous>'))
     expect(text).toBe('Barkley could not reach your wallet. Try again.')
-  })
-})
-
-describe('skrLookupErrorText', () => {
-  it('names the one case the package cannot handle', () => {
-    expect(skrLookupErrorText(new Error('Name is wrapped as an NFT'))).toBe(
-      'That name is wrapped as an NFT, which Barkley cannot read yet.',
-    )
-  })
-  it('otherwise points at the spelling', () => {
-    expect(skrLookupErrorText(new Error('fetch failed'))).toBe(
-      'Barkley could not look that name up. Check the spelling, or try again.',
-    )
   })
 })
