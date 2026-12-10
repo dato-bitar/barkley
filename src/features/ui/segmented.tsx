@@ -14,11 +14,14 @@ const GAP = 6
 export type SegmentedItem = { count?: number; label: string }
 
 export function Segmented({
+  height = size.segmented,
   index,
   items,
   label,
   onChange,
 }: {
+  /** 44 by default; the chart's ranges sit in a 40 track, where they carry no counts. */
+  height?: number
   index: number
   items: SegmentedItem[]
   /** Spoken name of the whole switch, e.g. "Risk level". */
@@ -40,7 +43,7 @@ export function Segmented({
   const onLayout = (event: LayoutChangeEvent) => setTrack(event.nativeEvent.layout.width)
 
   return (
-    <View accessibilityLabel={label} accessibilityRole="tablist" onLayout={onLayout} style={styles.track}>
+    <View accessibilityLabel={label} accessibilityRole="tablist" onLayout={onLayout} style={[styles.track, { height }]}>
       {slot > 0 ? <Animated.View style={[styles.thumb, { width: slot }, thumb]} /> : null}
       {items.map((item, at) => {
         const on = at === index
@@ -100,7 +103,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
     borderRadius: radius.full,
     flexDirection: 'row',
-    height: size.segmented,
     padding: space.xs,
   },
 })

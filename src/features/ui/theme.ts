@@ -72,18 +72,38 @@ export const type = {
   big: { fontFamily: font.display, fontSize: 40, lineHeight: 44, letterSpacing: -0.4 },
   verdict: { fontFamily: font.display, fontSize: 40, lineHeight: 44, letterSpacing: -0.4 },
   title: { fontFamily: font.display, fontSize: 34, lineHeight: 38, letterSpacing: -0.34 },
+  /** The verdict on the token page's card: one line, the biggest thing on that page. */
+  verdictCard: { fontFamily: font.display, fontSize: 36, lineHeight: 40, letterSpacing: -0.5 },
   name: { fontFamily: font.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.28 },
+  /** The price over the chart. */
+  price: { fontFamily: font.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.3 },
+  /** A token's own name beside its logo, with the symbol small next to it. */
+  tokenName: { fontFamily: font.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.3 },
   voice: { fontFamily: font.display, fontSize: 22, lineHeight: 27 },
   score: { fontFamily: font.display, fontSize: 22, lineHeight: 27 },
   button: { fontFamily: font.textSemi, fontSize: 17, lineHeight: 22 },
   metric: { fontFamily: font.textBold, fontSize: 17, lineHeight: 22 },
   rowTitle: { fontFamily: font.textSemi, fontSize: 16, lineHeight: 21 },
   body: { fontFamily: font.text, fontSize: 16, lineHeight: 22 },
+  /** The head over a block of the token page: "Why", "Price and market", "Links". */
+  head: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20 },
   bubble: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20 },
+  /** The title of a coloured row or box ("Not the real BONK", "No trading pool yet"). */
+  boxTitle: { fontFamily: font.textBold, fontSize: 15.5, lineHeight: 20 },
+  /** Barkley's line under the verdict. */
+  cardVoice: { fontFamily: font.textSemi, fontSize: 15.5, lineHeight: 20 },
+  /** The word in a link pill. */
+  pill: { fontFamily: font.textSemi, fontSize: 15, lineHeight: 20 },
   caption: { fontFamily: font.text, fontSize: 14, lineHeight: 19 },
   label: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 18 },
   mono: { fontFamily: font.mono, fontSize: 14, lineHeight: 20 },
   chip: { fontFamily: font.textSemi, fontSize: 13, lineHeight: 16 },
+  /** A grey line under a head or beside a number. */
+  note: { fontFamily: font.text, fontSize: 13.5, lineHeight: 18 },
+  /** The address in its pill. */
+  address: { fontFamily: font.mono, fontSize: 12.5, lineHeight: 16 },
+  /** The freshness line at the foot of a page. */
+  fine: { fontFamily: font.text, fontSize: 12.5, lineHeight: 17 },
   tab: { fontFamily: font.textSemi, fontSize: 12, lineHeight: 14 },
 } as const satisfies Record<string, TextStyle>
 

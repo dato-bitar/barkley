@@ -22,7 +22,8 @@ ICONS = {
     'wallet': ('wallet', 'bold'), 'walletFill': ('wallet', 'fill'),
     'user': ('user-circle', 'bold'), 'userFill': ('user-circle', 'fill'),
     'scan': ('scan', 'bold'), 'paste': ('clipboard-text', 'bold'), 'bell': ('bell', 'bold'),
-    'share': ('export', 'bold'), 'back': ('arrow-left', 'bold'), 'close': ('x', 'bold'), 'check': ('check', 'bold'),
+    # Share opens the Android share sheet, so it wears Android's own glyph: three connected nodes.
+    'share': ('share-network', 'bold'), 'back': ('arrow-left', 'bold'), 'close': ('x', 'bold'), 'check': ('check', 'bold'),
     'caretRight': ('caret-right', 'bold'), 'external': ('arrow-square-out', 'bold'), 'arrowDown': ('arrow-down', 'bold'),
     'arrowUp': ('arrow-up', 'bold'), 'globe': ('globe', 'bold'), 'broom': ('broom', 'bold'), 'sealCheck': ('seal-check', 'fill'),
     'copy': ('copy', 'bold'), 'star': ('star', 'bold'), 'starFill': ('star', 'fill'), 'gear': ('gear-six', 'bold'),
@@ -30,6 +31,8 @@ ICONS = {
     # Switch wallet: two arrows pointing opposite ways, never the circular refresh arrow.
     'switch': ('arrows-left-right', 'bold'),
     'high': ('warning-octagon', 'bold'), 'mid': ('warning', 'bold'), 'low': ('check-circle', 'bold'), 'unknown': ('question', 'bold'),
+    # The link pills of a token: its own accounts, and Solscan where you look the token up yourself.
+    'xLogo': ('x-logo', 'bold'), 'telegram': ('telegram-logo', 'bold'),
 }
 
 

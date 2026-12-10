@@ -1,13 +1,14 @@
-// Token pictures stay small: 20 in a mark, 28 on a card, 40 in a row. Never bigger, never a hero image.
+// Token pictures stay small: 20 in a mark, 28 on a card, 40 in a row, 56 beside the name on its own page.
+// Never bigger, never a hero image.
 import { useState } from 'react'
 import { Image, StyleSheet, View } from 'react-native'
 
 import { AppText } from '@/features/ui/primitives'
 import { color, radius, size, type TypeVariant } from '@/features/ui/theme'
 
-export type TokenAvatarSize = 20 | 28 | 40
+export type TokenAvatarSize = 20 | 28 | 40 | 56
 
-const LETTER: Record<TokenAvatarSize, TypeVariant> = { 20: 'tab', 28: 'chip', 40: 'label' }
+const LETTER: Record<TokenAvatarSize, TypeVariant> = { 20: 'tab', 28: 'chip', 40: 'label', 56: 'score' }
 
 export function TokenAvatar({
   size: diameter = size.tokenRow,

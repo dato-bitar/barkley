@@ -1,58 +1,37 @@
-// Token report: verdict stage, then the sheet with reasons and evidence, then one fixed action.
+// A token's own page, all on the off-white paper: who it is, the verdict, why, the market, the links.
+// One rule for every gap: 32 between two blocks, 12 inside one, measured by what you see.
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { type ReactNode, useEffect, useRef } from 'react'
-import { ScrollView, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { BarkleyApiError, type RiskReport } from '@/features/barkley/data-access/barkley-api'
 import { addRecentCheck, clearWatchedChange, updateWatched } from '@/features/barkley/data-access/local-store'
 import { useTokenReport } from '@/features/barkley/data-access/use-barkley-queries'
-import { LinksSection, MarketSection, OwnersSection, WhySection } from '@/features/barkley/screens/report-sections'
-import { ReportStage } from '@/features/barkley/screens/report-stage'
-import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
-import { clockTime } from '@/features/barkley/util/format'
-import { isTokenAddress } from '@/features/barkley/util/parse-token-input'
+import { LINKS_HEAD_SLACK, LinksBlock } from '@/features/barkley/screens/report-links'
+import { MARKET_HEAD_SLACK, MarketBlock } from '@/features/barkley/screens/report-market'
 import {
-  AppText,
-  Button,
-  EmptyState,
-  ErrorState,
-  GlassButton,
-  Sheet,
-  SkeletonSection,
-  SpeechBubble,
-  Stage,
-} from '@/features/ui'
-import { color, space, VERDICT } from '@/features/ui/theme'
+  IDENTITY_LOGO,
+  IDENTITY_TOP_SLACK,
+  ReportTopBar,
+  TokenIdentity,
+  topBarHeight,
+} from '@/features/barkley/screens/report-top'
+import { VERDICT_CARD_HEIGHT, VerdictCard } from '@/features/barkley/screens/report-verdict'
+import { CopycatRow, WHY_HEAD_SLACK, WhyBlock } from '@/features/barkley/screens/report-why'
+import { BarkleyCard } from '@/features/barkley/ui/barkley-card'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
+import { timeAgo } from '@/features/barkley/util/format'
+import { isTokenAddress } from '@/features/barkley/util/parse-token-input'
+import { AppText, Button, EmptyState, ErrorState, SkeletonSection, Skeleton } from '@/features/ui'
+import { inkInset, visibleGap } from '@/features/ui/ink'
+import { color, radius, space } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
 
-function ReportLoading() {
-  const router = useRouter()
-  return (
-    <ScrollView style={{ backgroundColor: color.paper }}>
-      <Stage
-        background={color.brand}
-        bottomPad={space.section * 2}
-        left={<GlassButton icon="back" label="Back" onPress={() => router.back()} />}
-      >
-        <View style={{ gap: space.xs, marginTop: space.lg }}>
-          <AppText variant="title">Checking…</AppText>
-          <AppText style={{ opacity: 0.75 }} variant="caption">
-            Asking CoinGecko for the onchain data
-          </AppText>
-        </View>
-        <View style={{ marginTop: space.group, maxWidth: 196 }}>
-          <SpeechBubble text="Sniffing it out…" />
-        </View>
-      </Stage>
-      <Sheet barkley={{ pose: 'ready', width: 112 }}>
-        <View style={{ padding: space.page, paddingTop: space.section }}>
-          <SkeletonSection rows={4} />
-        </View>
-      </Sheet>
-    </ScrollView>
-  )
-}
+const FOOT = inkInset('fine')
+/** The grey name and address while the token is still being read, in the shape of the real ones. */
+const SKELETON = { address: 116, name: '58%', pill: 26 }
 
 /**
  * Writes the report into the recent list and the favorites. Keyed by address and generation time,
@@ -88,8 +67,10 @@ function useReportSideEffects(report: RiskReport | undefined) {
 
 function Footer({ report }: { report: RiskReport }) {
   return (
-    <View style={{ alignItems: 'center', gap: space.xs }}>
-      <AppText color={color.muted} variant="caption">{`Checked at ${clockTime(report.generatedAt)}`}</AppText>
+    <View style={styles.foot}>
+      <AppText color={color.muted} variant="fine">
+        {`Checked ${timeAgo(report.generatedAt)}. Pull down to refresh.`}
+      </AppText>
       <CoinGeckoCredit />
     </View>
   )
@@ -97,9 +78,26 @@ function Footer({ report }: { report: RiskReport }) {
 
 /** One statement in the middle of the page: no data, an error, or an address that is none. */
 function Middle({ children }: { children: ReactNode }) {
+  return <View style={styles.middle}>{children}</View>
+}
+
+/** The page's own shape in grey while it loads: the token, the card, the first reasons. */
+function ReportLoading({ top }: { top: number }) {
   return (
-    <View style={{ backgroundColor: color.paper, flex: 1, justifyContent: 'center', padding: space.page }}>
-      {children}
+    <View style={[styles.body, { paddingTop: top }]}>
+      <View style={styles.loadingId}>
+        <Skeleton height={IDENTITY_LOGO} radius={radius.full} width={IDENTITY_LOGO} />
+        <View style={styles.loadingWords}>
+          <Skeleton height={SKELETON.pill} width={SKELETON.name} />
+          <Skeleton height={SKELETON.pill} radius={radius.full} width={SKELETON.address} />
+        </View>
+      </View>
+      <View style={styles.card}>
+        <BarkleyCard background={color.surface} height={VERDICT_CARD_HEIGHT} />
+      </View>
+      <View style={styles.why}>
+        <SkeletonSection rows={3} />
+      </View>
     </View>
   )
 }
@@ -110,7 +108,16 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
   const query = useTokenReport(address)
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const client = useQueryClient()
   useReportSideEffects(query.data)
+
+  const barHeight = topBarHeight(insets.top)
+  const contentTop = barHeight + visibleGap(space.section, 0, IDENTITY_TOP_SLACK)
+  // Pulling down refreshes everything this page shows: the report, the holder count and the chart.
+  const refresh = () =>
+    void client.refetchQueries({
+      predicate: (item) => item.queryKey[0] === 'barkley' && item.queryKey.includes(address),
+    })
 
   if (!address) {
     return (
@@ -124,7 +131,16 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
       </Middle>
     )
   }
-  if (query.isPending) return <ReportLoading />
+  if (query.isPending) {
+    return (
+      <View style={styles.page}>
+        <ReportLoading top={contentTop} />
+        <View style={styles.bar}>
+          <ReportTopBar report={null} />
+        </View>
+      </View>
+    )
+  }
   if (query.error instanceof BarkleyApiError && query.error.status === 404) {
     return (
       <Middle>
@@ -152,20 +168,59 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
 
   const report = query.data
   return (
-    <View style={{ backgroundColor: color.paper, flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.section }}>
-        <ReportStage report={report} />
-        <Sheet barkley={{ pose: VERDICT[report.risk].pose, width: 112 }}>
-          <View style={{ gap: space.section, padding: space.page, paddingTop: space.section }}>
-            <AppText variant="body">{report.headline || report.summary}</AppText>
-            <WhySection report={report} />
-            <OwnersSection report={report} />
-            <MarketSection report={report} />
-            <LinksSection report={report} />
-            <Footer report={report} />
+    <View style={styles.page}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + space.section, paddingTop: contentTop }}
+        refreshControl={
+          <RefreshControl
+            onRefresh={refresh}
+            progressViewOffset={barHeight}
+            refreshing={query.isFetching}
+            tintColor={color.ink}
+          />
+        }
+        style={styles.page}
+      >
+        <View style={styles.body}>
+          <TokenIdentity report={report} />
+          <View style={styles.card}>
+            <VerdictCard level={report.risk} />
           </View>
-        </Sheet>
+          {report.impersonates ? (
+            <View style={styles.copycat}>
+              <CopycatRow real={report.impersonates} />
+            </View>
+          ) : null}
+          <View style={styles.why}>
+            <WhyBlock report={report} />
+          </View>
+          <View style={styles.market}>
+            <MarketBlock report={report} />
+          </View>
+          <View style={styles.links}>
+            <LinksBlock report={report} />
+          </View>
+          <Footer report={report} />
+        </View>
       </ScrollView>
+      <View style={styles.bar}>
+        <ReportTopBar report={report} />
+      </View>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  bar: { left: 0, position: 'absolute', right: 0, top: 0 },
+  body: { paddingHorizontal: space.page },
+  card: { marginTop: space.section },
+  copycat: { marginTop: space.md },
+  foot: { alignItems: 'center', gap: space.xs, marginTop: visibleGap(space.section, 0, FOOT.above) },
+  loadingId: { alignItems: 'flex-end', flexDirection: 'row', gap: space.md },
+  links: { marginTop: visibleGap(space.section, 0, LINKS_HEAD_SLACK) },
+  loadingWords: { flex: 1, gap: space.sm },
+  market: { marginTop: visibleGap(space.section, 0, MARKET_HEAD_SLACK) },
+  middle: { backgroundColor: color.paper, flex: 1, justifyContent: 'center', padding: space.page },
+  page: { backgroundColor: color.paper, flex: 1 },
+  why: { marginTop: visibleGap(space.section, 0, WHY_HEAD_SLACK) },
+})
