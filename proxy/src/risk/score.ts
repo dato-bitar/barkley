@@ -56,22 +56,40 @@ function otherSide(pool: PoolAttributes, address: string): string | null | undef
   return pool.base_token_address === address ? pool.quote_token_address : pool.base_token_address
 }
 
-const isTraded = (pool: PoolAttributes): boolean => (toNumber(pool.volume_usd?.h24) ?? 0) > 0
+const volumeOf = (pool: PoolAttributes): number => toNumber(pool.volume_usd?.h24) ?? 0
+const isTraded = (pool: PoolAttributes): boolean => volumeOf(pool) > 0
+// A pool counts for at most this multiple of its daily volume. Legit quiet pools sit far below it (STEP: 24k reserve,
+// $76 volume ≈ 316×); a one-sided pool holding only the creator's token plus $1 of wash trading does not.
+const MAX_RESERVE_PER_VOLUME = 500
+
+function credibleReserve(pool: PoolAttributes): number | null {
+  const reserve = toNumber(pool.reserve_in_usd)
+  return reserve === null ? null : Math.min(reserve, volumeOf(pool) * MAX_RESERVE_PER_VOLUME)
+}
+
+function sumOf(values: readonly (number | null)[]): number | null {
+  const known = values.filter((v): v is number => v !== null)
+  return known.length > 0 ? known.reduce((sum, v) => sum + v, 0) : null
+}
 
 /**
  * Money you could actually sell into: the sum of all *traded* pools against SOL/USDC/USDT (aggregators route across
- * them). Learned from calibration against live tokens:
+ * them), each capped by its volume. Learned from calibration against live tokens and reviews:
  * - one busy pool alone misleads when trading is thin (STEP: $17 in the busiest pool, $26k overall);
  * - pools against made-up tokens report fake billions (USDC);
- * - dead pools keep stale reserves of the worthless token itself (LIBRA after the rug: $20M with zero trading).
- * Without any trusted pair we fall back to the busiest pool.
+ * - dead pools keep stale reserves of the worthless token itself (LIBRA after the rug: $20M with zero trading);
+ * - tokens may trade mainly against other assets (JUP, LSTs) while their SOL pool is dead.
+ * Order: traded trusted pools → otherwise the busiest traded pool of any pair → otherwise 0 (nothing traded in 24 h).
  */
 export function tradableLiquidity(pools: readonly PoolAttributes[], address: string): number | null {
-  const trusted = pools.filter((p) => TRUSTED_QUOTES.has(otherSide(p, address) ?? ''))
-  if (trusted.length === 0) return toNumber(pickTopPool(pools)?.reserve_in_usd)
-  const reserves = trusted.map((p) => (isTraded(p) ? toNumber(p.reserve_in_usd) : 0))
-  const known = reserves.filter((r): r is number => r !== null)
-  return known.length > 0 ? known.reduce((sum, r) => sum + r, 0) : null
+  if (pools.length === 0) return null
+  const traded = pools.filter(isTraded)
+  const tradedTrusted = traded.filter((p) => TRUSTED_QUOTES.has(otherSide(p, address) ?? ''))
+  if (tradedTrusted.length > 0) return sumOf(tradedTrusted.map(credibleReserve))
+  const busiest = pickTopPool(traded)
+  if (busiest) return credibleReserve(busiest)
+  // Pools exist but none traded: a known zero if any reserve is reported, otherwise unknown.
+  return pools.some((p) => toNumber(p.reserve_in_usd) !== null) ? 0 : null
 }
 
 /** Big, old, listed tokens: concentrated holders are usually exchanges and treasuries, not insiders. */
@@ -153,7 +171,7 @@ function summarize(risk: RiskLevel, signals: readonly Signal[], impersonates: Im
     return 'Not enough data to judge this token yet. Treat it as risky until more is known.'
   }
   if (risk === 'medium') return 'Some warning signs. Read the details before you buy.'
-  return 'No major red flags in CoinGecko onchain data. Still, only invest what you can afford to lose.'
+  return 'No major red flags in the onchain data. Still, only invest what you can afford to lose.'
 }
 
 function buildMarket(
@@ -170,6 +188,7 @@ function buildMarket(
     priceChange24hPct: toNumber(marketPool?.price_change_percentage?.h24),
     // Same number the liquidity signal judges, so the screen and the verdict never disagree.
     liquidityUsd,
+    topPoolLiquidityUsd: toNumber(topPool?.reserve_in_usd),
     volume24hUsd: toNumber(topPool?.volume_usd?.h24),
     marketCapUsd: toNumber(marketPool?.market_cap_usd) ?? toNumber(marketPool?.fdv_usd),
     topPoolAddress: topPool?.address ?? null,

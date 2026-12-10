@@ -90,7 +90,7 @@ describe('buildHeadline (API request H)', () => {
   it('says it plainly for copycats, low risk, unverified originals and missing data', () => {
     const copy = { address: 'x', name: 'Bonk', symbol: 'BONK', imageUrl: null }
     expect(buildHeadline({ ...input([]), impersonates: copy })).toBe('Not the real Bonk: a copycat token.')
-    expect(buildHeadline({ ...input([]), risk: 'low' })).toBe('No red flags in CoinGecko data.')
+    expect(buildHeadline({ ...input([]), risk: 'low' })).toBe('No red flags in the onchain data.')
     expect(buildHeadline({ ...input([]), risk: 'medium', unverifiedOriginal: true })).toBe(
       'No red flags, but not verified as the original.',
     )
@@ -106,7 +106,7 @@ describe('buildHeadline (API request H)', () => {
 
   it('is part of every report and agrees with the verdict', () => {
     const low = buildReport(bonk, pools, NOW)
-    expect(low.headline).toBe('No red flags in CoinGecko data.')
+    expect(low.headline).toBe('No red flags in the onchain data.')
     const fresh = buildReport(freshInfo.data.attributes as TokenInfoAttributes, [], NOW)
     expect(fresh.risk).toBe('high')
     expect(fresh.headline).toMatch(/no trading pool/)

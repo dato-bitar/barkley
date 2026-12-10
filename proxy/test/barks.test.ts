@@ -185,6 +185,13 @@ describe('handleBarks', () => {
     expect(Object.keys(((await later.json()) as Body).data.snapshot)).toEqual([BONK])
   })
 
+  it('stores the main pool reserve, not the multi-pool sum (review fix: quiet second pool looked like a rug)', async () => {
+    const response = await handleBarks(client(), { mints: [BONK], previous: null }, NOW, 8)
+    const entry = ((await response.json()) as Body).data.snapshot[BONK]
+    const main = bonkPools.data.find((p) => p.attributes.address === entry?.poolAddress)
+    expect(entry?.liquidityUsd).toBe(Number(main?.attributes.reserve_in_usd))
+  })
+
   it('validates the body', async () => {
     expect((await handleBarks(client(), { mints: 'x' }, NOW, 8)).status).toBe(400)
   })

@@ -75,6 +75,16 @@ describe('mint authorities from the chain', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
+  it('pauses the RPC for 30 s after it failed twice, so reports do not keep waiting for timeouts (review fix)', async () => {
+    const fetchFn = vi.fn(async () => new Response('{}', { status: 503 }))
+    const outage = { until: 0 }
+    const read = createMintAuthorityReader({ fetch: fetchFn as unknown as typeof fetch, rpcUrl: RPC, outage })
+    expect(await read(PYUSD)).toBeNull()
+    expect(await read('nosXBVoaCTtYdLvKY6Csb4AC8JCdQKKAaWYtx2ZMoo7')).toBeNull()
+    expect(fetchFn).toHaveBeenCalledTimes(2) // first lookup + its retry; the second lookup is skipped
+    expect(outage.until).toBeGreaterThan(Date.now())
+  })
+
   it('does not retry a refusal that will not change (403 from the public RPC for Cloudflare)', async () => {
     const { read, fetchFn } = reader({}, 403)
     expect(await read(PYUSD)).toBeNull()

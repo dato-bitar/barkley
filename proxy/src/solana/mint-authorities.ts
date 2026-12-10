@@ -22,7 +22,11 @@ export interface ReaderOptions {
   fetch: typeof fetch
   rpcUrl: string
   cache?: Map<string, { expiresAt: number; value: MintAuthorities }>
+  /** Shared across requests: while the RPC is down, skip it instead of making every report wait for two timeouts. */
+  outage?: { until: number }
 }
+
+const OUTAGE_PAUSE_MS = 30_000
 
 interface ParsedMintAccount {
   result?: {
@@ -78,9 +82,11 @@ export function createMintAuthorityReader(options: ReaderOptions): MintAuthority
   return async (mint) => {
     const cached = options.cache?.get(mint)
     if (cached && cached.expiresAt > Date.now()) return cached.value
+    if (options.outage && options.outage.until > Date.now()) return null
     // One retry for timeouts, rate limits and server hiccups (seen on public RPCs); the report works either way.
     let attempt = await lookupOnce(options, mint)
     if (attempt.retry) attempt = await lookupOnce(options, mint)
+    if (attempt.retry && options.outage) options.outage.until = Date.now() + OUTAGE_PAUSE_MS
     const value = attempt.value
     // Only real answers are cached. A remembered "nothing found" once hid a bug for a whole calibration run.
     if (options.cache && value) {

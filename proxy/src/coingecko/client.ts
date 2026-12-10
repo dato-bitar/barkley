@@ -184,7 +184,7 @@ export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
       try {
         const doc = await get<JsonApiDocument<JsonApiResource<PoolAttributes>[]>>(
           `/onchain/networks/solana/tokens/${mint}/pools?page=1`,
-          60,
+          180, // pools change slowly; a longer TTL saves the shared CoinGecko quota
         )
         return doc.data.map((pool) => ({
           ...pool.attributes,

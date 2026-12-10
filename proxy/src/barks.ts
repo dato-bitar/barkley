@@ -124,7 +124,8 @@ export async function handleBarks(
       const report = await loadReport(client, mint, now)
       const observation: Observation = {
         risk: report.risk,
-        liquidityUsd: report.market.liquidityUsd,
+        // The main pool's own reserve, not the multi-pool sum: a second pool going quiet must not look like a rug.
+        liquidityUsd: report.market.topPoolLiquidityUsd,
         poolAddress: report.market.topPoolAddress,
         symbol: report.symbol,
       }

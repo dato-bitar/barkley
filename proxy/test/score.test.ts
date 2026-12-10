@@ -112,6 +112,40 @@ describe('liquidity from trusted pairs (calibration run 2, 09.12.2026)', () => {
     const report = buildReport(bonk, [paired('odd', '5000', '900', bonk.address, FAKE_QUOTE)], NOW)
     expect(report.market.liquidityUsd).toBe(5_000)
   })
+
+  it('falls back to the busiest traded pool when the SOL/USDC pools are all dead (review fix: trades vs JUP)', () => {
+    const report = buildReport(
+      bonk,
+      [
+        paired('dead-sol', '90000', '0', bonk.address, SOL),
+        paired('vs-jup', '40000', '7000', bonk.address, FAKE_QUOTE),
+      ],
+      NOW,
+    )
+    expect(report.market.liquidityUsd).toBe(40_000)
+  })
+
+  it('reports $0 when nothing traded at all in 24 h', () => {
+    const report = buildReport(bonk, [paired('dead', '90000', '0', bonk.address, SOL)], NOW)
+    expect(report.market.liquidityUsd).toBe(0)
+    expect(signal(report, 'liquidity').status).toBe('bad')
+  })
+
+  it('caps a pool at 500x its daily volume, so a one-sided pool with $1 of wash trading cannot fake millions (review fix)', () => {
+    const report = buildReport(bonk, [paired('fake-deep', '5000000', '1', bonk.address, USDC)], NOW)
+    expect(report.market.liquidityUsd).toBe(500)
+    expect(signal(report, 'liquidity').status).toBe('bad')
+  })
+
+  it('keeps the main pool reserve separately for change alerts (review fix: barks)', () => {
+    const report = buildReport(
+      bonk,
+      [paired('main', '50000', '9000', bonk.address, SOL), paired('quiet', '50000', '0', bonk.address, USDC)],
+      NOW,
+    )
+    expect(report.market.topPoolAddress).toBe('main')
+    expect(report.market.topPoolLiquidityUsd).toBe(50_000)
+  })
 })
 
 describe('calibration against live data (09.12.2026)', () => {

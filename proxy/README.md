@@ -64,7 +64,7 @@ npx wrangler dev --port 8787       # http://127.0.0.1:8787/v1/health
 
 | Command | What it does |
 |---|---|
-| `npm test` | 134 unit + routing tests (Vitest), ~98 % line coverage |
+| `npm test` | 160 unit + routing tests (Vitest), ~97.67% line coverage |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run smoke [url]` | 12 live checks against a running proxy (default: production) |
 | `npm run calibrate [url]` | rates ~70 real tokens and compares with expectations → `calibration/results.md` |
@@ -80,7 +80,12 @@ Set `CG_PLAN = "pro"` in `wrangler.toml` when using a paid/Analyst key (larger b
   requests, cached 404s, per-IP rate limit where every token costs as many units as it costs CoinGecko calls.
 - **Untrusted metadata:** links written by token creators are only passed on as `https` and, for X / Telegram /
   Discord, only on their real domains.
-- **Known limits:** CoinGecko rarely has a honeypot result, so that check is often `unknown`. Copycat detection
-  needs an exact name match. Verdicts are heuristics, not guarantees — the app never says "safe".
+- **Known limits:**
+  - CoinGecko rarely has a honeypot result, so that check is often `unknown`.
+  - Copycat detection needs an exact name match.
+  - Liquidity counts each pool at most 500× its 24h volume, which defeats one-sided pools with a little wash trading,
+    but a determined scammer with real trading volume can still look liquid; the other signals usually catch them.
+  - "Trading since" uses the token's top 20 pools, so it can understate the age of very old tokens (SOL).
+  - Verdicts are heuristics, not guarantees — the app never says "safe".
 
 Data by [CoinGecko API](https://www.coingecko.com/en/api).

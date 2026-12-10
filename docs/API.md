@@ -47,8 +47,8 @@ Kern der App: Risiko-Urteil zu einem Token.
   "name": "Bonk", "symbol": "Bonk", "imageUrl": "https://…",
   "risk": "low",            // 'low' | 'medium' | 'high'  → Ampel grün/gelb/rot
   "score": 89,              // 0–100, höher = besser
-  "headline": "No red flags in CoinGecko data.",   // ≤ 70 Zeichen, 1–2 wichtigste Gründe mit Zahl (Urteils-Fläche)
-  "summary": "No major red flags in CoinGecko onchain data. …",
+  "headline": "No red flags in the onchain data.",   // ≤ 70 Zeichen, 1–2 wichtigste Gründe mit Zahl (Urteils-Fläche)
+  "summary": "No major red flags in the onchain data. …",
   "signals": [              // immer 11 Stück, feste Reihenfolge (s. u.)
     { "id": "liquidity", "label": "Money in the trading pools", "status": "good",
       "value": "$187,093", "detail": "$187,093 in its trading pools. Enough to sell normal amounts.",
@@ -59,6 +59,7 @@ Kern der App: Risiko-Urteil zu einem Token.
               "topPoolAddress": "5zpy…uyA9", "topPoolName": "Bonk / SOL",
               "tradingSince": "2023-01-05T08:16:55Z",
               "buys24h": 3547, "sells24h": 4450,        // Swaps im Haupt-Pool, letzte 24 h
+              "topPoolLiquidityUsd": 187092.78,         // nur der Haupt-Pool (liquidityUsd = Summe gehandelter SOL/USDC/USDT-Pools)
               "holdersCount": 1015405 },                // alle market-Felder können null sein
   "links": { "website": "https://www.bonkcoin.com", "twitter": "https://x.com/bonk_inu",
              "telegram": null, "discord": "https://discord.gg/…" },   // fertige URLs oder null
@@ -122,7 +123,7 @@ Neue bzw. trendende Solana-Tokens mit fertigem Urteil — **ein** Aufruf reicht.
               "topReason": { "label": "Trading since",
                              "detail": "Started trading 9 minutes ago. Most rug pulls happen in the first hours." } }] }
 ```
-- Max. **10** Einträge (Demo-Key) bzw. **20** (Analyst-Key). `topReason` = wichtigster Grund (kritische rote Flagge > rote > gelbe), `null` wenn alles grün.
+- Max. **6** Einträge (Demo-Key) bzw. **15** (Analyst-Key) — wegen CoinGecko-Kontingent und Cloudflare-Limit. `liquidityUsd` ist dieselbe Zahl wie im Report. `topReason` = wichtigster Grund (kritische rote Flagge > rote > gelbe), `null` wenn alles grün.
 - Kostet 5 Einheiten des Rate-Limits (60/Min). Daten intern 2 Min. gecacht → Pull-to-refresh öfter als alle 2 Min. bringt nichts Neues.
 - Fehlt für einen Token die Info, wird er weggelassen (die Liste bricht nicht ab); `skipped` zählt diese.
   Fällt mehr als die Hälfte aus (meist CoinGecko-Kontingent), kommt **503** statt einer fast leeren Liste.
@@ -193,6 +194,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | Abschluss-Review: neues Feld `market.topPoolLiquidityUsd`; Barks vergleichen nur noch den Haupt-Pool (kein Fehl-Rug, wenn ein zweiter Pool ruhig wird). Liquidität: Pool zählt max. 500× sein 24h-Volumen; Fallback auf den umsatzstärksten gehandelten Pool, wenn SOL/USDC/USDT-Pools tot sind; 0 wenn 24 h nichts gehandelt. Radar max. 6/15. Texte: „in the onchain data“, „in 24h“. |
 | 09.12.2026 | Kalibrierung Lauf 2: `market.liquidityUsd` (und Signal `liquidity`) = **Summe aller Pools gegen SOL/USDC/USDT** statt nur des umsatzstärksten Pools (Label jetzt „Money in the trading pools“). Mint-/Freeze-Rechte werden direkt aus der Solana-Chain gelesen, wenn CoinGecko keine Daten hat (Token-2022, z. B. PYUSD). |
 | 09.12.2026 | Barks-Review-Fixes: Snapshot-Felder `poolAddress`, `alertedRisk`, `calmChecks` (unverändert zurückschicken), stabile `id`, Entprellung, kein Rug bei Pool-Wechsel/fehlenden Daten. Batch + Barks kosten 2 Einheiten pro Token. |
 | 09.12.2026 | Neu: `POST /v1/barks` (Request G, Lite-Variante ohne Push-Server) |

@@ -22,6 +22,13 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
   mehr, und die Jury-APK funktioniert ohne PC). Für Backend-Experimente bleibt `http://127.0.0.1:8787` möglich.
   Nach Änderung der `.env` Metro neu starten (`EXPO_PUBLIC_*` wird beim Bundeln eingesetzt).
 
+## 7. Kleine Änderungen nach dem Abschluss-Review (10.12.)
+- Status: offen (nur prüfen, ob die UI das verträgt)
+- Radar liefert mit dem Demo-Key jetzt max. **6** statt 10 Einträge (mit Analyst-Key 15 statt 20) — CoinGecko-Kontingent.
+  Layouts/Texte wie „17 of 20“ bitte aus `items.length` bzw. `counts` ableiten, nicht fest annehmen.
+- Neue Texte: `headline` bei low = „No red flags in the onchain data.“; Kurs-Grund = „… fell 70% in 24h“.
+- Neues Feld `market.topPoolLiquidityUsd` (nur Haupt-Pool) — fürs UI nicht nötig, `liquidityUsd` bleibt die Anzeigezahl.
+
 ## 6. ⚠️ DRINGEND: falsche Token-2022-Programm-ID im Wallet-Scan
 - Status: offen
 - Befund (Kalibrierung 09.12. nachts): In `src/features/barkley/data-access/use-wallet-holdings.ts` steht

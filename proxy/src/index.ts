@@ -10,7 +10,7 @@ export interface Env {
   CG_PLAN?: string
   /** Cloudflare rate-limit binding; absent in local tests. */
   RATE_LIMITER?: RateLimit
-  /** Optional private Solana RPC; defaults to the public mainnet endpoint. */
+  /** Solana RPC for mint/freeze authority lookups (wrangler.toml: PublicNode, because the public endpoint blocks Workers). */
   SOLANA_RPC_URL?: string
 }
 
@@ -18,8 +18,10 @@ const TOKEN_ROUTE = /^\/v1\/token\/([^/]+)$/
 const CHART_ROUTE = /^\/v1\/token\/([^/]+)\/chart$/
 const TRADES_ROUTE = /^\/v1\/token\/([^/]+)\/trades$/
 const RADAR_COST = 5
-const RADAR_MAX_ITEMS_DEMO = 10
-const RADAR_MAX_ITEMS_PRO = 20
+// Demo key: ~30 CoinGecko calls/min for everyone; a cold radar costs 1 + 2 per item. Pro: stay under the
+// Workers Free limit of 50 subrequests per request (1 + 2 per item, plus occasional RPC lookups).
+const RADAR_MAX_ITEMS_DEMO = 6
+const RADAR_MAX_ITEMS_PRO = 15
 const MAX_BODY_BYTES = 4_096
 const MAX_BARKS_BODY_BYTES = 32_768
 // Every token report costs two CoinGecko calls (info + pools), so it costs two units of the caller's rate limit.
@@ -32,6 +34,7 @@ const memoryCache = new Map<string, MemoryCacheEntry>()
 const inFlight = new Map<string, Promise<string | null>>()
 const radarCache = new Map<string, RadarCacheEntry>()
 const authorityCache: NonNullable<ReaderOptions['cache']> = new Map()
+const rpcOutage = { until: 0 }
 const DEFAULT_SOLANA_RPC = 'https://solana-rpc.publicnode.com'
 
 function planFrom(env: Env): CoinGeckoPlan {
@@ -90,6 +93,7 @@ export default {
       fetch: (input, init) => fetch(input, init),
       rpcUrl: env.SOLANA_RPC_URL || DEFAULT_SOLANA_RPC,
       cache: authorityCache,
+      outage: rpcOutage,
     })
     const client = withMintAuthorityFallback(coingecko, readAuthorities)
     const now = new Date()

@@ -79,6 +79,8 @@ export interface MarketSnapshot {
   priceUsd: number | null
   priceChange24hPct: number | null
   liquidityUsd: number | null
+  /** Raw reserve of the main pool alone (`topPoolAddress`). Change alerts compare this, never the sum. */
+  topPoolLiquidityUsd: number | null
   volume24hUsd: number | null
   marketCapUsd: number | null
   topPoolAddress: string | null

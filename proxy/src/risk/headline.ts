@@ -25,7 +25,7 @@ const BAD: Record<SignalId, Phrase> = {
   top_holders: (s) => `10 wallets own ${s.value}`,
   developer_holding: (s) => `the creator holds ${s.value}`,
   pool_age: (s) => `it started trading ${s.value} ago`,
-  price_crash: (s) => `the price fell ${fell(s)} today`,
+  price_crash: (s) => `the price fell ${fell(s)} in 24h`,
   gt_score: (s) => `trust score is only ${s.value}`,
   coingecko_listed: () => 'it is not listed on CoinGecko',
   socials: () => 'it has no website or socials',
@@ -71,7 +71,7 @@ export interface HeadlineInput {
 export function buildHeadline({ risk, signals, impersonates, unverifiedOriginal, enoughData }: HeadlineInput): string {
   if (impersonates) return fit(`Not the real ${shortName(impersonates)}: a copycat token.`)
   if (unverifiedOriginal) return 'No red flags, but not verified as the original.'
-  if (risk === 'low') return 'No red flags in CoinGecko data.'
+  if (risk === 'low') return 'No red flags in the onchain data.'
   const reasons = [...signals].filter((s) => rank(s) < 3).sort((a, b) => rank(a) - rank(b))
   if (reasons.length === 0)
     return enoughData ? 'Some warning signs. Check the details.' : 'Not enough data yet to judge this token.'

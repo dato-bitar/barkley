@@ -82,7 +82,8 @@ async function toRadarItem(client: CoinGeckoClient, entry: ListedPool, list: Poo
     symbol: report.symbol ?? entry.token.symbol,
     imageUrl: report.imageUrl ?? entry.token.imageUrl,
     poolCreatedAt: entry.pool.pool_created_at,
-    liquidityUsd: toNumber(entry.pool.reserve_in_usd),
+    // Same number as the detail screen (traded SOL/USDC/USDT pools), never one raw, possibly fake-priced reserve.
+    liquidityUsd: report.market.liquidityUsd,
     volume24hUsd: toNumber(entry.pool.volume_usd?.h24),
     priceChange24hPct: toNumber(entry.pool.price_change_percentage?.h24),
     risk: report.risk,
