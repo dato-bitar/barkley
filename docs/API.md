@@ -125,6 +125,18 @@ Explorer-Link: `https://solscan.io/tx/<txHash>`.
 - Fällt nur der Verlauf aus, kommen trotzdem die Top-Halter (`history: []`, `count: null`). Kostet 2 Rate-Limit-Einheiten.
 - Explorer-Link pro Wallet: `https://solscan.io/account/<address>`.
 
+### `GET /v1/holdings?owner=<Wallet-Adresse>` → `WalletHoldings`
+Token-Bestände einer Wallet über die private Solana-RPC des Servers (Token + Token-2022). Ersetzt den direkten
+RPC-Aufruf im Handy (Request K).
+```jsonc
+{ "owner": "…", "items": [{ "mint": "EPjF…Dt1v", "amount": 12.5 }], "truncated": false }
+```
+- `amount` ist schon durch `decimals` geteilt; mehrere Konten desselben Tokens sind addiert; leere Konten fehlen.
+- Sortiert nach Menge absteigend, höchstens **100** Einträge; `truncated: true`, wenn die Wallet mehr hat.
+- 45 s Cache pro Wallet. Kostet 2 Rate-Limit-Einheiten. **400** bei ungültiger Adresse, **502** wenn die RPC nicht
+  antwortet oder die Antwort riesig ist (> 1 MB, also Spam-Wallets mit über ~2.000 Token-Konten) → App zeigt Fehler mit „Erneut versuchen“.
+- Die Wallet-Adresse wird nicht geloggt und nirgends gespeichert (nur 45 s im Arbeitsspeicher).
+
 ### `GET /v1/radar?list=new|trending` → `Radar`
 Neue bzw. trendende Solana-Tokens mit fertigem Urteil — **ein** Aufruf reicht.
 ```jsonc
@@ -207,6 +219,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | **Request K:** `GET /v1/holdings?owner=` — Wallet-Bestände über die private RPC (Helius). Live gegen die offizielle Solana-RPC verglichen: identisch. |
 | 10.12.2026 | Review der Kalibrierung: Rug-Alarm erst, wenn die nächste Prüfung ihn bestätigt (`rugSuspect`; neue Pools werden manchmal Minuten später gelistet — kein Fehlalarm bei Umzug). Rug-Alarm auch dann, wenn der leergeräumte Pool nicht mehr Haupt-Pool ist (neues Snapshot-Feld `poolsLiquidityUsd`, opak, alte Snapshots gehen weiter); kein Alarm, wenn das Geld nur in einen neuen Pool umzieht. Haupt-Pool: gehandelte Pools zuerst. App: keine Änderung nötig. |
 | 10.12.2026 | Finale Kalibrierung: Haupt-Pool = Pool gegen SOL/USDC/USDT mit dem meisten glaubwürdigen Geld (nicht der umsatzstärkste — Fake-Crash bei SEND). ≥ 90 % bei den Top 10 ist immer kritisch (auch bei „verified“ — LIBRA ist verified). „Etabliert“ braucht zusätzlich ≥ $25k Tagesvolumen. |
 | 10.12.2026 | Abschluss-Review 2: Trending-Radar bewertet wieder mit allen Pools (stimmt mit Detailseite überein), dafür 10 statt 15 Einträge (Analyst). Etablierte Tokens: aktive Mint-/Freeze-Rechte = gelb statt rot. Barks: kein „schlechter“-Bellen, wenn nur Daten fehlen. Globales Limit nur für gültige Anfragen (150/Min). |

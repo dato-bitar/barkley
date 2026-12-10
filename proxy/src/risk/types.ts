@@ -138,3 +138,18 @@ export interface RiskReport {
   attribution: 'Data by CoinGecko API'
   generatedAt: string
 }
+
+/** GET /v1/holdings — token balances of a wallet (request K). */
+export interface Holding {
+  mint: string
+  /** Human-readable balance (already divided by decimals). */
+  amount: number
+}
+
+export interface WalletHoldings {
+  owner: string
+  /** Largest amount first, empty accounts left out, one entry per token. */
+  items: Holding[]
+  /** True when the wallet holds more than 100 tokens and the list was cut. */
+  truncated: boolean
+}

@@ -11,6 +11,7 @@ CG_PLAN = "pro"
 # with 403). PublicNode rate-limits Cloudflare's shared IPs under load (seen 10.12.: 429), so for reliable answers set a
 # private RPC as a secret — it contains a key and must not live here:
 #   npx wrangler secret put SOLANA_RPC_URL   (e.g. https://mainnet.helius-rpc.com/?api-key=…, free plan is enough)
+# Required for GET /v1/holdings: PublicNode blocks getTokenAccountsByOwner. Set since 10.12.2026 (Helius).
 
 # 60 requests per minute per IP.
 [[ratelimits]]

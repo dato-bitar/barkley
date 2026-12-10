@@ -93,7 +93,8 @@ async function lookupOnce(options: ReaderOptions, mint: string): Promise<Attempt
     }
     return { value, retry: false }
   } catch (error: unknown) {
-    console.error('solana rpc failed', error instanceof Error ? error.message : String(error), mint)
+    // Only the error type: a message could echo the RPC URL, which contains the API key.
+    console.error('solana rpc failed', error instanceof Error ? error.name : 'unknown', mint)
     return { value: null, retry: true }
   }
 }

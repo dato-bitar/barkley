@@ -27,6 +27,9 @@ PublicNode (free, no key); one retry covers its occasional hiccups. PublicNode r
 load (429), so set a private RPC as a secret for reliable answers: `npx wrangler secret put SOLANA_RPC_URL` (Helius free plan).
 If the lookup fails, the rights stay "unknown" — never green by mistake.
 
+**Wallet holdings** (`GET /v1/holdings`) need the private RPC: PublicNode blocks `getTokenAccountsByOwner`
+("Request blocked"), so without `SOLANA_RPC_URL` this endpoint answers 502.
+
 ## How the verdict works
 
 Eleven signals, each rated `good` / `warn` / `bad` / `unknown`, with a one-sentence explanation for crypto beginners:

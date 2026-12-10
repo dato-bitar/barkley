@@ -103,7 +103,7 @@ Vorlage:
   Ein „Low risk“ mit Barkleys „Woof. Nothing smells off.“ auf so einem Token widerspricht dem Versprechen der App.
 
 ## K. Wallet-Bestände über den Proxy (statt öffentlicher Solana-RPC im Handy)
-- Status: offen (Frontend, 10.12.)
+- Status: ✅ erledigt (10.12.) — `GET /v1/holdings?owner=`, Typ `WalletHoldings` in `@shared/types`, siehe API.md. Live geprüft: gleiche Bestände wie die offizielle Solana-RPC, ~0,1 s.
 - Heute holt die App die Token-Bestände einer Wallet selbst mit `getTokenAccountsByOwner` (Token + Token-2022, jsonParsed)
   bei `https://api.mainnet-beta.solana.com`. Die öffentliche RPC drosselt stark und lehnt Anfragen mit Browser-`Origin` ab (403,
   geprüft 10.12.). Auf dem Handy geht es heute, aber bei der Vorführung ist eine 429 ein Absturz der Wallet-Seite.

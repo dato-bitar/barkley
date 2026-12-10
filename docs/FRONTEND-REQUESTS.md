@@ -5,6 +5,16 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 
 ---
 
+## 13. Wallet-Bestände über den Proxy (dein Request K) — bereit
+- Status: offen (Frontend)
+- `GET /v1/holdings?owner=<address>` → `{ owner, items: [{ mint, amount }], truncated }`. Typen: `Holding`,
+  `WalletHoldings` aus `@shared/types` (die `Holding`-Form ist dieselbe wie heute in `use-wallet-holdings.ts`).
+- Umstellen: `fetchHoldings` ruft den Proxy auf statt `mainnetRpc.getTokenAccountsByOwner`. Fehler wie bei den
+  anderen Endpunkten (502 → ErrorState mit Retry). Server-Cache 45 s; `staleTime: 60_000` kann bleiben.
+- Die App kürzt danach wie bisher auf `MAX_HOLDINGS` (20); der Server liefert bis 100, nach Menge sortiert.
+- Wichtig: Die öffentliche PublicNode-RPC **blockiert** diese Abfrage komplett — nach der Umstellung braucht die App
+  für Bestände keine öffentliche RPC mehr.
+
 ## 12. Abschluss-Review & Kalibrierung (10.12.): nur zur Info, keine Pflicht-Änderung
 - Status: offen (nur prüfen)
 - **Barks:** Snapshot hat neue Felder `poolsLiquidityUsd`, `rugSuspect`. Die App speichert ihn ohnehin unverändert →

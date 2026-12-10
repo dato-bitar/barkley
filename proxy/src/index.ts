@@ -9,6 +9,7 @@ import { handleBatch, handleChart, handleHolders, handleSearch, handleToken, han
 import { fail, isSolanaAddress, ok } from './http'
 import { createBudget, type RateLimitBindings, readJsonCapped } from './limits'
 import { handleRadar, type RadarCacheEntry } from './radar'
+import { createHoldingsReader, handleHoldings, type HoldingsOptions } from './solana/holdings'
 import { createMintAuthorityReader, type ReaderOptions, withMintAuthorityFallback } from './solana/mint-authorities'
 
 export interface Env extends RateLimitBindings {
@@ -49,6 +50,9 @@ const inFlight = new Map<string, InFlightEntry>()
 const radarCache = new Map<string, RadarCacheEntry>()
 const authorityCache: NonNullable<ReaderOptions['cache']> = new Map()
 const rpcOutage = { until: 0 }
+const holdingsCache: NonNullable<HoldingsOptions['cache']> = new Map()
+// Two RPC calls (Token + Token-2022). Charged to the shared quota too, which also keeps the RPC plan's limits safe.
+const HOLDINGS_COST = 2
 const coingeckoBackoff = { until: 0 }
 
 const TOO_MANY = 'Slow down a little and try again in a minute.'
@@ -142,6 +146,17 @@ export default {
     if (request.method === 'GET' && holders?.[1]) {
       if (plan === 'pro' && isSolanaAddress(holders[1]) && !(await charge(UNITS_PER_TOKEN))) return fail(429, TOO_MANY)
       return handleHolders(client, holders[1], plan)
+    }
+
+    if (request.method === 'GET' && pathname === '/v1/holdings') {
+      const owner = url.searchParams.get('owner')
+      if (isSolanaAddress(owner) && !(await charge(HOLDINGS_COST))) return fail(429, TOO_MANY)
+      const read = createHoldingsReader({
+        fetch: (input, init) => fetch(input, init),
+        rpcUrl: env.SOLANA_RPC_URL || DEFAULT_SOLANA_RPC,
+        cache: holdingsCache,
+      })
+      return handleHoldings(read, owner)
     }
 
     const token = TOKEN_ROUTE.exec(pathname)

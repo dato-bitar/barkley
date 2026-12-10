@@ -19,6 +19,7 @@ function upstream(url: string): Response {
   if (url.includes('/holders_chart')) return json({ data: { attributes: { token_holders_list: [] } } })
   if (url.includes('/search/pools')) return json({ data: [], included: [] })
   if (url.includes('_pools')) return json({ data: [], included: [] })
+  if (url.startsWith('https://rpc.test')) return json({ result: { value: [] } })
   return json({}, 404)
 }
 
@@ -154,6 +155,18 @@ describe('worker routing', () => {
     const huge = JSON.stringify({ mints: [BONK], padding: 'x'.repeat(5_000) })
     expect((await call('/v1/tokens', { method: 'POST', body: huge })).status).toBe(400)
     expect((await call('/v1/tokens', { method: 'POST', body: '{not json' })).status).toBe(400)
+  })
+
+  it('routes wallet holdings to the private RPC and charges 2 units (request K)', async () => {
+    const e = env({ SOLANA_RPC_URL: 'https://rpc.test' })
+    const wallet = '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1'
+    const result = await call(`/v1/holdings?owner=${wallet}`, undefined, e)
+    expect(result).toMatchObject({ status: 200, body: { data: { owner: wallet, items: [], truncated: false } } })
+    expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(2)
+    expect(fetchStub.mock.calls.every(([url]) => String(url) === 'https://rpc.test')).toBe(true)
+    fetchStub.mockClear()
+    expect((await call('/v1/holdings?owner=nope', undefined, e)).status).toBe(400)
+    expect(fetchStub).not.toHaveBeenCalled()
   })
 
   it('never sends the API key anywhere but the CoinGecko header', async () => {
