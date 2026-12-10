@@ -75,6 +75,19 @@ describe('mint authorities from the chain', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
+  it('stops at the per-request RPC budget, so big requests stay under 50 subrequests (security audit #7)', async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify(rpcAnswer(TOKEN_2022, null, null))))
+    const read = createMintAuthorityReader({
+      fetch: fetchFn as unknown as typeof fetch,
+      rpcUrl: RPC,
+      budget: { remaining: 2 },
+    })
+    const mints = ['A', 'B', 'C', 'D'].map((c) => c.repeat(32))
+    const results = await Promise.all(mints.map((m) => read(m)))
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+    expect(results.filter((r) => r === null)).toHaveLength(2)
+  })
+
   it('pauses the RPC for 30 s after it failed twice, so reports do not keep waiting for timeouts (review fix)', async () => {
     const fetchFn = vi.fn(async () => new Response('{}', { status: 503 }))
     const outage = { until: 0 }

@@ -5,6 +5,16 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 
 ---
 
+## 11. Sicherheits-Audit (10.12.): kleine Änderungen an den Daten
+- Status: offen (nur prüfen, ob die UI das verträgt)
+- `/v1/health` liefert nur noch `{ status: 'ok' }` — **kein `plan` mehr**. Falls die App `plan` liest: stattdessen
+  `/v1/token/:mint/holders` aufrufen und bei 404 den Abschnitt ausblenden.
+- `name`/`symbol` sind bereinigt und gekürzt (64/16 Zeichen, ggf. mit „…“) — Layouts nicht auf längere Namen auslegen.
+- `imageUrl` kommt nur noch von CoinGecko-/GeckoTerminal-Servern, sonst `null` → Platzhalter-Avatar (gibt es schon).
+- `links.*` sind normalisierte URLs (z. B. `https://bonkcoin.com/` mit Schrägstrich). Trades mit ungültiger
+  Wallet/Signatur fehlen einfach (Liste kann < 10 sein).
+- 429 kann jetzt auch kommen, wenn **alle** Nutzer zusammen zu viel abfragen (globales Limit) — gleicher Fehlerzustand.
+
 ## 10. ⚠️ Deine Arbeit ist noch nicht gesichert — bitte committen und pushen
 - Status: offen
 - Seit 10.12. gibt es das **private** GitHub-Repo `https://github.com/dato-bitar/barkley` (Branch `dev`, CI für `proxy/` grün).

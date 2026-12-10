@@ -177,7 +177,48 @@ describe('copycat detection (API request B)', () => {
   })
 })
 
-describe('client quota protection (review fix)', () => {
+describe('client quota protection (security audit #1, #3, #8)', () => {
+  const make = (fetchFn: ReturnType<typeof mockFetch>, extra: Record<string, unknown> = {}) =>
+    createCoinGeckoClient({ apiKey: 'k', plan: 'demo', fetch: fetchFn as unknown as typeof fetch, ...extra })
+
+  it('pauses all CoinGecko calls after a 429 so the shared quota can recover', async () => {
+    const fetchFn = mockFetch(() => json({}, 429))
+    const backoff = { until: 0 }
+    const client = make(fetchFn, { backoff })
+    expect((await handleToken(client, BONK, NOW)).status).toBe(503)
+    const callsAfterFirst = fetchFn.mock.calls.length
+    expect((await handleToken(client, UNKNOWN, NOW)).status).toBe(503)
+    expect(fetchFn.mock.calls.length).toBe(callsAfterFirst) // no new upstream call during the pause
+    expect(backoff.until).toBeGreaterThan(Date.now())
+  })
+
+  it('still serves cached data during the pause', async () => {
+    const memoryCache = new Map()
+    const backoff = { until: 0 }
+    const client = make(mockFetch(bonkRoute), { memoryCache, backoff })
+    await handleToken(client, BONK, NOW)
+    backoff.until = Date.now() + 60_000
+    expect((await handleToken(client, BONK, NOW)).status).toBe(200)
+  })
+
+  it('ignores a shared request that is older than the timeout (its caller may be gone)', async () => {
+    const inFlight = new Map([
+      [`/onchain/networks/solana/tokens/${BONK}/info`, { promise: new Promise(() => undefined), startedAt: 0 }],
+    ])
+    const response = await handleToken(make(mockFetch(bonkRoute), { inFlight }), BONK, NOW)
+    expect(response.status).toBe(200)
+  })
+
+  it('evicts old entries once the cache passes its byte budget', async () => {
+    const memoryCache = new Map(
+      Array.from({ length: 3 }, (_, i) => [`/old/${i}`, { value: {}, bytes: 8 * 1024 * 1024, expiresAt: Infinity }]),
+    )
+    await handleToken(make(mockFetch(bonkRoute), { memoryCache }), BONK, NOW)
+    const total = [...memoryCache.values()].reduce((sum, e) => sum + (e as { bytes: number }).bytes, 0)
+    expect(total).toBeLessThanOrEqual(16 * 1024 * 1024)
+    expect(memoryCache.has('/old/0')).toBe(false)
+  })
+
   it('shares one upstream call between concurrent identical requests', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => (release = resolve))

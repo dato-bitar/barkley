@@ -8,15 +8,20 @@ const DISCORD_HOSTS = new Set(['discord.gg', 'discord.com'])
 const TWITTER_HANDLE = /^[A-Za-z0-9_]{1,15}$/
 const TELEGRAM_HANDLE = /^[A-Za-z0-9_]{4,32}$/
 
+// Backslashes, whitespace and control characters are read differently by different URL parsers
+// ("https://x.com\@evil.com" is x.com for WHATWG, evil.com for others), so such links are dropped entirely.
+const AMBIGUOUS = /[\s\\\p{Cc}]/u
+
 function httpsUrl(value: string | null | undefined, allowedHosts?: ReadonlySet<string>): string | null {
   const trimmed = value?.trim()
-  if (!trimmed) return null
+  if (!trimmed || AMBIGUOUS.test(trimmed)) return null
   try {
     const url = new URL(trimmed)
     if (url.protocol !== 'https:' || url.username || url.password) return null
     const host = url.hostname.toLowerCase().replace(/^www\./, '')
     if (allowedHosts && !allowedHosts.has(host)) return null
-    return trimmed
+    // The normalised form, never the raw input: what we checked is exactly what the app opens.
+    return url.href
   } catch {
     return null
   }

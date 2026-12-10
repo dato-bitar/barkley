@@ -1,4 +1,9 @@
+import { isSolanaAddress } from '../http'
 import type { PoolAttributes, TokenInfoAttributes } from '../risk/types'
+import { cleanText, MAX_LABEL, MAX_NAME, MAX_SYMBOL, safeImageUrl } from '../risk/untrusted'
+
+// Solana transaction signatures are 64 bytes, i.e. 86-88 base58 characters.
+const TX_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{80,90}$/
 
 export type CoinGeckoPlan = 'demo' | 'pro'
 
@@ -110,8 +115,19 @@ interface TradeAttributes {
 
 export interface MemoryCacheEntry {
   expiresAt: number
-  /** Response body, or null for a remembered 404 (unknown tokens are probed repeatedly). */
-  body: string | null
+  /**
+   * Parsed, deep-frozen response, or null for a remembered 404 (unknown tokens are probed repeatedly).
+   * Stored parsed so warm hits cost no JSON.parse (Workers Free: 10 ms CPU per request); frozen so no caller can
+   * change what the next request receives.
+   */
+  value: unknown
+  /** Size of the raw response, for the memory cap. */
+  bytes: number
+}
+
+export interface InFlightEntry {
+  promise: Promise<unknown>
+  startedAt: number
 }
 
 export interface ClientOptions {
@@ -124,20 +140,39 @@ export interface ClientOptions {
    */
   memoryCache?: Map<string, MemoryCacheEntry>
   /** Requests already on their way; concurrent callers share them instead of spending quota twice. */
-  inFlight?: Map<string, Promise<string | null>>
+  inFlight?: Map<string, InFlightEntry>
+  /** Shared across requests: after a CoinGecko 429 nobody calls CoinGecko until `until`, so the quota can recover. */
+  backoff?: { until: number }
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child)
+  }
+  return value
 }
 
 const MEMORY_CACHE_MAX = 500
+// Workers isolates have 128 MB; the cache may use a small, fixed share of it whatever the responses look like.
+export const MEMORY_CACHE_MAX_BYTES = 16 * 1024 * 1024
 const NOT_FOUND_TTL_SECONDS = 60
 const UPSTREAM_TIMEOUT_MS = 8_000
+// A shared request older than this is treated as lost (its original caller may have disconnected).
+const IN_FLIGHT_STALE_MS = UPSTREAM_TIMEOUT_MS + 1_000
+const RATE_LIMIT_BACKOFF_MS = 15_000
 
 function rememberInMemory(memory: Map<string, MemoryCacheEntry>, key: string, entry: MemoryCacheEntry): void {
   memory.delete(key) // re-insert so eviction order reflects the latest write
-  if (memory.size >= MEMORY_CACHE_MAX) {
-    const oldest = memory.keys().next().value
-    if (oldest !== undefined) memory.delete(oldest)
+  let bytes = entry.bytes
+  for (const cached of memory.values()) bytes += cached.bytes
+  // Evict oldest first until both the entry count and the byte budget fit.
+  for (const oldest of memory.keys()) {
+    if (memory.size < MEMORY_CACHE_MAX && bytes <= MEMORY_CACHE_MAX_BYTES) break
+    bytes -= memory.get(oldest)?.bytes ?? 0
+    memory.delete(oldest)
   }
-  memory.set(key, entry)
+  if (entry.bytes <= MEMORY_CACHE_MAX_BYTES) memory.set(key, entry)
 }
 
 interface JsonApiResource<T> {
@@ -152,8 +187,8 @@ interface JsonApiDocument<T, I = unknown> {
 }
 
 export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
-  /** Fetches the raw body; null means 404 (remembered briefly). Other failures throw and are never cached. */
-  async function fetchBody(path: string, ttlSeconds: number): Promise<string | null> {
+  /** Fetches and parses once; null means 404 (remembered briefly). Other failures throw and are never cached. */
+  async function fetchValue(path: string, ttlSeconds: number): Promise<unknown> {
     const response = await options.fetch(`${BASE_URL[options.plan]}${path}`, {
       headers: { accept: 'application/json', [KEY_HEADER[options.plan]]: options.apiKey },
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
@@ -161,30 +196,46 @@ export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
     const now = Date.now()
     if (response.status === 404) {
       if (options.memoryCache) {
-        rememberInMemory(options.memoryCache, path, { body: null, expiresAt: now + NOT_FOUND_TTL_SECONDS * 1000 })
+        rememberInMemory(options.memoryCache, path, {
+          value: null,
+          bytes: 0,
+          expiresAt: now + NOT_FOUND_TTL_SECONDS * 1000,
+        })
       }
       return null
     }
+    if (response.status === 429 && options.backoff) options.backoff.until = now + RATE_LIMIT_BACKOFF_MS
     if (!response.ok) throw new UpstreamError(response.status, `CoinGecko responded ${response.status} for ${path}`)
-    const body = await response.text()
-    if (options.memoryCache) rememberInMemory(options.memoryCache, path, { body, expiresAt: now + ttlSeconds * 1000 })
-    return body
+    const text = await response.text()
+    const value = deepFreeze(JSON.parse(text) as unknown)
+    if (options.memoryCache) {
+      rememberInMemory(options.memoryCache, path, { value, bytes: text.length, expiresAt: now + ttlSeconds * 1000 })
+    }
+    return value
   }
 
-  async function loadBody(path: string, ttlSeconds: number): Promise<string | null> {
+  async function loadValue(path: string, ttlSeconds: number): Promise<unknown> {
+    const now = Date.now()
     const remembered = options.memoryCache?.get(path)
-    if (remembered && remembered.expiresAt > Date.now()) return remembered.body
+    if (remembered && remembered.expiresAt > now) return remembered.value
     const pending = options.inFlight?.get(path)
-    if (pending) return pending
-    const request = fetchBody(path, ttlSeconds).finally(() => options.inFlight?.delete(path))
-    options.inFlight?.set(path, request)
-    return request
+    if (pending && now - pending.startedAt < IN_FLIGHT_STALE_MS) return pending.promise
+    // Cached data above still works during a backoff; only new upstream calls wait.
+    if (options.backoff && options.backoff.until > now) {
+      throw new UpstreamError(429, 'CoinGecko quota is recovering')
+    }
+    const promise = fetchValue(path, ttlSeconds).finally(() => {
+      if (options.inFlight?.get(path)?.promise === promise) options.inFlight.delete(path)
+    })
+    options.inFlight?.set(path, { promise, startedAt: now })
+    return promise
   }
 
+  /** Returns a deep-frozen response: read it, never modify it (copy with spread instead). */
   async function get<T>(path: string, ttlSeconds: number): Promise<T> {
-    const body = await loadBody(path, ttlSeconds)
-    if (body === null) throw new UpstreamError(404, `CoinGecko responded 404 for ${path}`)
-    return JSON.parse(body) as T
+    const value = await loadValue(path, ttlSeconds)
+    if (value === null) throw new UpstreamError(404, `CoinGecko responded 404 for ${path}`)
+    return value as T
   }
 
   return {
@@ -279,8 +330,6 @@ interface RawHolder {
   value?: string | null
 }
 
-const MAX_LABEL = 40
-
 function finiteNumber(value: string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null
   const n = Number(value)
@@ -291,7 +340,7 @@ function toHolder(raw: RawHolder): Holder {
   return {
     address: raw.address,
     percentage: finiteNumber(raw.percentage),
-    label: typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, MAX_LABEL) : null,
+    label: cleanText(raw.label, MAX_LABEL),
     valueUsd: finiteNumber(raw.value),
   }
 }
@@ -308,9 +357,9 @@ function toListedPools(doc: JsonApiDocument<JsonApiResource<PoolAttributes>[], I
         pool: { ...pool.attributes, base_token_address: address },
         token: {
           address,
-          name: token?.name ?? null,
-          symbol: token?.symbol ?? null,
-          imageUrl: token?.image_url ?? null,
+          name: cleanText(token?.name, MAX_NAME),
+          symbol: cleanText(token?.symbol, MAX_SYMBOL),
+          imageUrl: safeImageUrl(token?.image_url),
         },
       },
     ]
@@ -323,6 +372,8 @@ function toTrade(attributes: TradeAttributes): Trade | null {
   const amountUsd = Number(attributes.volume_in_usd)
   if (!Number.isFinite(t) || !Number.isFinite(amountUsd)) return null
   if (attributes.kind !== 'buy' && attributes.kind !== 'sell') return null
+  // Wallet and signature end up in explorer links in the app, so they must be plain base58.
+  if (!isSolanaAddress(attributes.tx_from_address) || !TX_SIGNATURE.test(attributes.tx_hash)) return null
   return { t, kind: attributes.kind, amountUsd, wallet: attributes.tx_from_address, txHash: attributes.tx_hash }
 }
 
@@ -335,9 +386,9 @@ function toSearchHits(doc: JsonApiDocument<JsonApiResource<PoolAttributes>[], In
     const address = tokenId.slice('solana_'.length)
     const hit: SearchHit = {
       address,
-      name: tokens.get(tokenId)?.name ?? null,
-      symbol: tokens.get(tokenId)?.symbol ?? null,
-      imageUrl: tokens.get(tokenId)?.image_url ?? null,
+      name: cleanText(tokens.get(tokenId)?.name, MAX_NAME),
+      symbol: cleanText(tokens.get(tokenId)?.symbol, MAX_SYMBOL),
+      imageUrl: safeImageUrl(tokens.get(tokenId)?.image_url),
       poolName: pool.attributes.name,
       liquidityUsd: finiteOrNull(pool.attributes.reserve_in_usd),
       volume24hUsd: finiteOrNull(pool.attributes.volume_usd?.h24),

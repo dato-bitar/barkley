@@ -13,6 +13,7 @@ import type { CoinGeckoClient } from './coingecko/client'
 import { loadReport } from './handlers'
 import { fail, isSolanaAddress, mapWithLimit, ok } from './http'
 import type { RiskLevel } from './risk/types'
+import { cleanText, MAX_SYMBOL } from './risk/untrusted'
 
 export type { Bark, BarkKind, Observation, Snapshot, SnapshotEntry } from './barks-rules'
 
@@ -78,7 +79,7 @@ function parseEntry(value: unknown): SnapshotEntry | null {
   ) {
     return null
   }
-  const symbol = typeof raw.symbol === 'string' ? raw.symbol.slice(0, 32) : null
+  const symbol = typeof raw.symbol === 'string' ? cleanText(raw.symbol, MAX_SYMBOL) : null
   return { risk, liquidityUsd, poolAddress, symbol, alertedRisk: alertedRisk ?? null, calmChecks }
 }
 

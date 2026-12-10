@@ -74,7 +74,8 @@ describe('handleHolders (API request E)', () => {
   })
 
   it('still returns the top holders when the history fails', async () => {
-    const route = (url: string) => (url.includes('/top_holders') ? ok(topHoldersDoc) : new Response('{}', { status: 500 }))
+    const route = (url: string) =>
+      url.includes('/top_holders') ? ok(topHoldersDoc) : new Response('{}', { status: 500 })
     const holders = await data(await handleHolders(client(route).client, BONK, 'pro'))
     expect(holders.top).toHaveLength(10)
     expect(holders.history).toEqual([])
@@ -82,7 +83,9 @@ describe('handleHolders (API request E)', () => {
   })
 
   it('maps a full outage to an error and validates the address', async () => {
-    expect((await handleHolders(client(() => new Response('{}', { status: 429 })).client, BONK, 'pro')).status).toBe(503)
+    expect((await handleHolders(client(() => new Response('{}', { status: 429 })).client, BONK, 'pro')).status).toBe(
+      503,
+    )
     expect((await handleHolders(client(both).client, 'nope', 'pro')).status).toBe(400)
   })
 

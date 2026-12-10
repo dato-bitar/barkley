@@ -89,7 +89,7 @@ describe('handleRadar (API request A)', () => {
     expect(body.counts.high + body.counts.medium + body.counts.low).toBe(2)
   })
 
-  it('uses the listed pool for unknown new tokens but loads all pools for trending tokens', async () => {
+  it('uses only the listed pool for unknown tokens and loads all pools only for known ones (new and trending)', async () => {
     const newRun = client()
     await handleRadar(newRun.client, 'new', NOW, 10)
     expect(newRun.fetchFn.mock.calls.some(([u]) => String(u).includes(`/tokens/${FRESH}/pools`))).toBe(false)
@@ -97,6 +97,8 @@ describe('handleRadar (API request A)', () => {
     const trendingRun = client()
     await handleRadar(trendingRun.client, 'trending', NOW, 10)
     expect(trendingRun.fetchFn.mock.calls.some(([u]) => String(u).includes(`/tokens/${BONK}/pools`))).toBe(true)
+    // CPU and quota: unknown trending tokens are judged by the pool they trend with (review: 60 ms CPU on the free plan).
+    expect(trendingRun.fetchFn.mock.calls.some(([u]) => String(u).includes(`/tokens/${FRESH}/pools`))).toBe(false)
   })
 
   it('does not flag an established token just because it opened a new pool (review fix)', async () => {
@@ -182,7 +184,7 @@ describe('handleTrades (API request F)', () => {
         kind: i % 2 === 0 ? 'buy' : 'sell',
         volume_in_usd: '6.55',
         tx_from_address: 'HHLAPTEVkvSkPTMQn7oTtcb6Ud9FYbNAbEEVg7MwaSEq',
-        tx_hash: `hash${i}`,
+        tx_hash: `${'3'.repeat(86)}${'ABCDEFGHJKLMN'[i]}x`,
         is_anomalous: i === 0,
       },
     })),
@@ -201,5 +203,18 @@ describe('handleTrades (API request F)', () => {
 
   it('validates addresses', async () => {
     expect((await handleTrades(client().client, BONK, null)).status).toBe(400)
+  })
+
+  it('drops trades whose wallet or signature is not plain base58 (security audit #6)', async () => {
+    const valid = tradesDoc.data[1]!.attributes
+    const doc = {
+      data: [
+        { id: 'ok', attributes: valid },
+        { id: 'bad-wallet', attributes: { ...valid, tx_from_address: 'javascript:alert(1)' } },
+        { id: 'bad-hash', attributes: { ...valid, tx_hash: '../../evil' } },
+      ],
+    }
+    const trades = await data<unknown[]>(await handleTrades(client(() => json(doc)).client, BONK, POOL))
+    expect(trades).toHaveLength(1)
   })
 })

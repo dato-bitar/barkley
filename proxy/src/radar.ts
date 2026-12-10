@@ -69,12 +69,14 @@ function uniqueTokens(listed: readonly ListedPool[], maxItems: number): ListedPo
     .slice(0, maxItems)
 }
 
-async function toRadarItem(client: CoinGeckoClient, entry: ListedPool, list: PoolList, now: Date): Promise<RadarItem> {
+async function toRadarItem(client: CoinGeckoClient, entry: ListedPool, now: Date): Promise<RadarItem> {
   const info = await client.tokenInfo(entry.token.address)
-  // A truly new token has exactly the pool it was listed with. But the "new pools" list also shows fresh pools of
-  // old tokens (a new BONK pool): judging those by one tiny, hours-old pool would wrongly flag them as high risk.
+  // Unknown tokens (new launches, most trending memecoins) are judged by the pool they are listed with: they rarely
+  // have more, and loading every pool list cost 60 ms CPU per radar (Workers Free allows 10 ms) and twice the quota.
+  // Known tokens (CoinGecko-listed or verified) get all their pools: judging a fresh BONK pool alone would wrongly
+  // flag BONK as a brand-new, high-risk token.
   const knownToken = !!info.coingecko_coin_id || !!info.gt_verified
-  const pools = list === 'new' && !knownToken ? [entry.pool] : await client.tokenPools(entry.token.address)
+  const pools = knownToken ? await client.tokenPools(entry.token.address) : [entry.pool]
   const report = buildReport(info, pools, now)
   return {
     address: report.address,
@@ -101,7 +103,7 @@ async function buildRadar(client: CoinGeckoClient, list: PoolList, now: Date, ma
   const entries = uniqueTokens(await client.listPools(list), maxItems)
   const results = await mapWithLimit(entries, RADAR_CONCURRENCY, async (entry) => {
     try {
-      return await toRadarItem(client, entry, list, now)
+      return await toRadarItem(client, entry, now)
     } catch (error: unknown) {
       // One broken token must not empty the whole radar.
       console.error('radar item failed', entry.token.address, error)

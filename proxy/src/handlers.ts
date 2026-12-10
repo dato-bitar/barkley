@@ -171,7 +171,8 @@ export async function handleHolders(client: CoinGeckoClient, mint: string, plan:
   if (plan !== 'pro') return fail(404, 'Top holders are not available on this server.')
   const [top, history] = await Promise.allSettled([client.topHolders(mint), client.holdersHistory(mint)])
   if (top.status === 'rejected') {
-    if (top.reason instanceof UpstreamError && top.reason.status === 404) return fail(404, 'No holder data for this token yet.')
+    if (top.reason instanceof UpstreamError && top.reason.status === 404)
+      return fail(404, 'No holder data for this token yet.')
     return upstreamFailure(top.reason)
   }
   const points = history.status === 'fulfilled' ? history.value : []

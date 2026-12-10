@@ -50,9 +50,23 @@ afterEach(() => {
 })
 
 describe('worker routing', () => {
-  it('answers health with the active plan', async () => {
-    expect(await call('/v1/health')).toMatchObject({ status: 200, body: { success: true, data: { plan: 'demo' } } })
-    expect((await call('/v1/health', undefined, env({ CG_PLAN: 'pro' }))).body?.data).toMatchObject({ plan: 'pro' })
+  it('answers health without revealing the plan (security audit #9)', async () => {
+    const pro = await call('/v1/health', undefined, env({ CG_PLAN: 'pro' }))
+    expect(pro).toMatchObject({ status: 200, body: { success: true, data: { status: 'ok' } } })
+    expect(JSON.stringify(pro.body)).not.toMatch(/pro|demo|plan/)
+  })
+
+  it('charges a single token report 3 units: info, pools and the copycat search (security audit #1)', async () => {
+    const e = env()
+    await call(`/v1/token/${BONK}`, undefined, e)
+    expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(3)
+  })
+
+  it('also charges the global bucket, keyed for everyone alike', async () => {
+    const global = { limit: vi.fn(async () => ({ success: false })) } as unknown as RateLimit
+    const result = await call('/v1/health', undefined, env({ GLOBAL_LIMITER: global }))
+    expect(result.status).toBe(429)
+    expect((global.limit as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toEqual({ key: 'coingecko' })
   })
 
   it('handles CORS preflight without touching CoinGecko', async () => {

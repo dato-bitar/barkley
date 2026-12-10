@@ -1,0 +1,80 @@
+// Abuse protection for the public API: every unit roughly equals one CoinGecko call.
+
+export interface RateLimitBindings {
+  /** Per caller (IPv4 address or IPv6 /64 network). */
+  RATE_LIMITER?: RateLimit
+  /** Shared by everyone: keeps the whole service below the CoinGecko plan's per-minute quota. */
+  GLOBAL_LIMITER?: RateLimit
+}
+
+const GLOBAL_KEY = 'coingecko'
+
+/** Expands "2001:db8::1" to its 8 hextets; returns null for anything that is not a plain IPv6 address. */
+function ipv6Hextets(ip: string): string[] | null {
+  if (!ip.includes(':') || ip.includes('.')) return null
+  const [head = '', tail = ''] = ip.split('::')
+  const left = head ? head.split(':') : []
+  const right = ip.includes('::') ? (tail ? tail.split(':') : []) : []
+  const missing = 8 - left.length - right.length
+  if (missing < 0 || (!ip.includes('::') && left.length !== 8)) return null
+  const all = [...left, ...Array<string>(ip.includes('::') ? missing : 0).fill('0'), ...right]
+  return all.every((h) => /^[0-9a-f]{1,4}$/i.test(h)) ? all.map((h) => h.toLowerCase().padStart(4, '0')) : null
+}
+
+/**
+ * The key a caller is rate-limited by. IPv6 users usually own a whole /64 and can rotate addresses freely inside it,
+ * so all of a /64 shares one bucket. IPv4 addresses are used as they are.
+ */
+export function callerKey(ip: string | null): string {
+  if (!ip) return 'unknown'
+  const hextets = ipv6Hextets(ip)
+  return hextets ? `${hextets.slice(0, 4).join(':')}::/64` : ip
+}
+
+export type Consume = (units: number) => Promise<boolean>
+
+/** Charges `units` to the caller's bucket and to the global bucket; false as soon as either is exhausted. */
+export function createConsume(env: RateLimitBindings, ip: string | null): Consume {
+  const key = callerKey(ip)
+  return async (units) => {
+    for (let i = 0; i < units; i++) {
+      if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key })).success) return false
+      if (env.GLOBAL_LIMITER && !(await env.GLOBAL_LIMITER.limit({ key: GLOBAL_KEY })).success) return false
+    }
+    return true
+  }
+}
+
+/**
+ * Reads a JSON body but stops as soon as it grows beyond `maxBytes`, whatever Content-Length claims
+ * (it may be missing, wrong or chunked). Returns null for oversized or invalid bodies.
+ */
+export async function readJsonCapped(request: Request, maxBytes: number): Promise<unknown> {
+  const declared = Number(request.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > maxBytes) return null
+  if (!request.body) return null
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    return null
+  }
+}

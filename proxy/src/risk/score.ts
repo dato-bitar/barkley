@@ -13,6 +13,7 @@ import {
   topHoldersSignal,
 } from './signals'
 import { buildHeadline } from './headline'
+import { cleanText, MAX_NAME, MAX_SYMBOL, safeImageUrl } from './untrusted'
 import { buildLinks } from './links'
 import type {
   ImpersonatedToken,
@@ -231,9 +232,9 @@ export function buildReport(
   const unverifiedOriginal = !impersonates && risk !== baseRisk
   return {
     address: info.address,
-    name: info.name,
-    symbol: info.symbol,
-    imageUrl: info.image_url ?? null,
+    name: cleanText(info.name, MAX_NAME),
+    symbol: cleanText(info.symbol, MAX_SYMBOL),
+    imageUrl: safeImageUrl(info.image_url),
     risk,
     score,
     headline: buildHeadline({ risk, signals, impersonates, unverifiedOriginal, enoughData: hasEnoughData(signals) }),

@@ -5,3 +5,4 @@ wrangler-dev.log
 node_modules/
 coverage/
 calibration-run.log
+*.log

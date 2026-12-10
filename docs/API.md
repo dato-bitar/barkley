@@ -37,7 +37,7 @@ Single Source of Truth: `proxy/src/risk/types.ts`. Die App importiert sie als `@
 ## Endpunkte
 
 ### `GET /v1/health`
-`{ status: 'ok', plan: 'demo' | 'pro' }` — `pro` = Analyst-Key aktiv (größere Batches).
+`{ status: 'ok' }` — verrät bewusst keinen Plan (Sicherheits-Audit). Ob Top-Halter verfügbar sind, zeigt `/v1/token/:mint/holders` (200 oder 404).
 
 ### `GET /v1/token/:mint` → `RiskReport`
 Kern der App: Risiko-Urteil zu einem Token.
@@ -205,6 +205,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | **Sicherheits-Audit:** `/v1/health` ohne `plan`. Token-Report kostet 3 Rate-Limit-Einheiten, zusätzlich globales Limit für alle. `name`/`symbol`/`label` ohne unsichtbare/Steuerzeichen, gekürzt (64/16/40 Zeichen, mit „…“). `imageUrl` nur von CoinGecko/GeckoTerminal-Hosts, sonst `null`. `links` als normalisierte URL (z. B. Schrägstrich am Ende). Trades mit ungültiger Wallet/Signatur werden weggelassen. |
 | 10.12.2026 | **Analyst-Key aktiv** (`plan: "pro"`): Batch/Barks bis 20, Radar 15 Tokens (kalt bis ~8 s, dann 2 Min. gecacht). Neu: `GET /v1/token/:mint/holders` (Request E). |
 | 10.12.2026 | Abschluss-Review: neues Feld `market.topPoolLiquidityUsd`; Barks vergleichen nur noch den Haupt-Pool (kein Fehl-Rug, wenn ein zweiter Pool ruhig wird). Liquidität: Pool zählt max. 500× sein 24h-Volumen; Fallback auf den umsatzstärksten gehandelten Pool, wenn SOL/USDC/USDT-Pools tot sind; 0 wenn 24 h nichts gehandelt. Radar max. 6/15. Texte: „in the onchain data“, „in 24h“. |
 | 09.12.2026 | Kalibrierung Lauf 2: `market.liquidityUsd` (und Signal `liquidity`) = **Summe aller Pools gegen SOL/USDC/USDT** statt nur des umsatzstärksten Pools (Label jetzt „Money in the trading pools“). Mint-/Freeze-Rechte werden direkt aus der Solana-Chain gelesen, wenn CoinGecko keine Daten hat (Token-2022, z. B. PYUSD). |

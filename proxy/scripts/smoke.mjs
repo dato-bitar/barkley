@@ -23,7 +23,8 @@ const checks = [
     'health',
     async () => {
       const r = await api('/v1/health')
-      return [r.status === 200 && r.body?.data?.status === 'ok', `plan=${r.body?.data?.plan}`, r.ms]
+      const revealsPlan = 'plan' in (r.body?.data ?? {})
+      return [r.status === 200 && r.body?.data?.status === 'ok' && !revealsPlan, 'ok, plan not revealed', r.ms]
     },
   ],
   [
@@ -90,11 +91,10 @@ const checks = [
     },
   ],
   [
-    'holders (Analyst plan) or 404 (Demo plan)',
+    // Production runs on the Analyst plan (until 31.12.2026); on a Demo-key server this endpoint answers 404.
+    'holders (Analyst plan)',
     async () => {
-      const health = await api('/v1/health')
       const r = await api(`/v1/token/${BONK}/holders`)
-      if (health.body?.data?.plan !== 'pro') return [r.status === 404, 'demo plan → 404', r.ms]
       const d = r.body?.data
       return [r.status === 200 && d?.top?.length === 10, `top ${d?.top?.length}, count ${d?.count}, history ${d?.history?.length}`, r.ms]
     },

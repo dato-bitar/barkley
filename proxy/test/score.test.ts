@@ -330,6 +330,28 @@ describe('pool side (review fix)', () => {
   })
 })
 
+describe('untrusted metadata in the report (security audit #5, #6)', () => {
+  it('cleans scam-controlled names and symbols and drops foreign image hosts', () => {
+    const report = buildReport(
+      token({
+        name: `Bo‮nk${'x'.repeat(200)}`,
+        symbol: 'BONK​​BONKBONKBONKBONK',
+        image_url: 'https://tracker.evil.example/pixel.png',
+      }),
+      bonkPoolList,
+      NOW,
+    )
+    expect(report.name?.includes('‮')).toBe(false)
+    expect(report.name?.length).toBeLessThanOrEqual(64)
+    expect(report.symbol?.length).toBeLessThanOrEqual(16)
+    expect(report.imageUrl).toBeNull()
+  })
+
+  it('keeps CoinGecko-hosted images', () => {
+    expect(buildReport(bonk, bonkPoolList, NOW).imageUrl).toMatch(/^https:\/\/coin-images\.coingecko\.com\//)
+  })
+})
+
 describe('report extras (API request C)', () => {
   it('adds buys, sells and holder count from the main pool and token info', () => {
     const report = buildReport(bonk, [pool({ transactions: { h24: { buys: 3547, sells: 4450 } } })], NOW)
@@ -350,7 +372,7 @@ describe('report extras (API request C)', () => {
       NOW,
     )
     expect(report.links).toEqual({
-      website: 'https://bonkcoin.com',
+      website: 'https://bonkcoin.com/', // normalised form
       twitter: 'https://x.com/bonk_inu',
       telegram: 'https://t.me/bonkinu',
       discord: null,
@@ -362,7 +384,9 @@ describe('report extras (API request C)', () => {
     ['intent://evil#Intent;end', null],
     ['http://plain-http.example', null],
     ['https://user:pw@phish.example', null],
-    ['https://bonkcoin.com', 'https://bonkcoin.com'],
+    ['https://bonkcoin.com', 'https://bonkcoin.com/'],
+    [`https://x.com${String.fromCharCode(92)}@evil.example`, null], // backslash trick (security audit #4)
+    ['https://bonk coin.com', null],
   ])('only keeps plain https websites: %s → %s (review fix)', (website, expected) => {
     expect(buildReport(token({ websites: [website] }), bonkPoolList, NOW).links.website).toBe(expected)
   })
