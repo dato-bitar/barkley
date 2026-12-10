@@ -4,8 +4,14 @@ import type { Address } from '@solana/kit'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { cleanupPlan, type CleanupPlan } from '@/features/barkley/data-access/cleanup-plan'
-import { emptyAccounts, useTokenAccounts } from '@/features/barkley/data-access/use-token-accounts'
+import {
+  cleanupPlan,
+  type CleanupPlan,
+  emptyAccountsSolBack,
+  isClosable,
+  stepsSolBack,
+  type WalletAccounts,
+} from '@/features/barkley/data-access/cleanup-plan'
 import { type CleanupResult, useCleanupWallet } from '@/features/barkley/data-access/use-wallet-actions'
 import { GroupHead } from '@/features/barkley/ui/group-head'
 import { shortAddress } from '@/features/barkley/ui/risk-style'
@@ -42,10 +48,13 @@ function EmptyGroup({
   checked,
   count,
   onChange,
+  solBack,
 }: {
   checked: boolean
   count: number
   onChange: (next: boolean) => void
+  /** The rent these accounts pay back, exactly as the server priced it. */
+  solBack: { exact: boolean; solBack: number }
 }) {
   return (
     <View style={styles.group}>
@@ -54,7 +63,7 @@ function EmptyGroup({
         <View style={styles.boxText}>
           <AppText variant="rowTitle">{`Close ${count} empty ${count === 1 ? 'account' : 'accounts'}`}</AppText>
           <AppText color={color.muted} variant="caption">
-            {`Safe. You get ${solBackText(count)} SOL back.`}
+            {`Safe. You get ${solBackText(solBack.solBack, solBack.exact)} SOL back.`}
           </AppText>
         </View>
         <Checkbox checked={checked} label="Close the empty accounts" onChange={onChange} />
@@ -111,69 +120,58 @@ interface CleanupProps {
   /** Called once the wallet signed, so the page can show the done screen and read the wallet again. */
   onDone: (result: CleanupResult) => void
   owner: Address
-  /** Empty accounts the server reported; the chain is asked as well while the sheet is open. */
-  serverEmptyCount: number
+  /** The tokens and the empty accounts as the server listed them (API.md, `GET /v1/holdings`). */
+  wallet: WalletAccounts
 }
 
 /** The review step: every token that is burned, with the exact amount, then what comes back. */
 function ReviewLines({ plan, symbolOf }: { plan: CleanupPlan; symbolOf: (mint: string) => string }) {
+  const { exact, solBack } = stepsSolBack(plan.steps)
   return (
     <View style={styles.review}>
-      {plan.burn.map((account) => (
-        <AppText key={account.account} variant="rowTitle">
-          {burnLineText(symbolOf(account.mint), Number(account.rawAmount) / 10 ** account.decimals)}
+      {plan.burn.map((target) => (
+        <AppText key={target.account} variant="rowTitle">
+          {burnLineText(symbolOf(target.mint), target.amount)}
         </AppText>
       ))}
       <AppText color={color.muted} variant="body">
-        {cleanupPlanText(plan.burn.length, plan.closeEmpty.length, plan.skipped)}
+        {cleanupPlanText({
+          burn: plan.burn.length,
+          emptyClose: plan.closeEmpty.length,
+          exact,
+          skipped: plan.skipped,
+          solBack,
+        })}
       </AppText>
     </View>
   )
 }
 
 /** Mounted only while the sheet is open: a fresh choice every time, because the last one said nothing. */
-function CleanupBody({ junk, onDone, owner, serverEmptyCount }: CleanupProps) {
+function CleanupBody({ junk, onDone, owner, wallet }: CleanupProps) {
   const [step, setStep] = useState<'choose' | 'review'>('choose')
   const [burnMints, setBurnMints] = useState<readonly string[]>([])
   const [closeEmpty, setCloseEmpty] = useState(true)
-  const accounts = useTokenAccounts(owner, true)
-  const cleanup = useCleanupWallet()
+  const cleanup = useCleanupWallet(owner)
 
-  const liveEmpty = accounts.data ? emptyAccounts(accounts.data).length : null
-  const emptyCount = liveEmpty ?? (serverEmptyCount > 0 ? serverEmptyCount : null)
-  const toClose = closeEmpty && emptyCount ? emptyCount : 0
-  const nothing = burnMints.length === 0 && toClose === 0
-  // Built from the accounts as the chain holds them now; exactly this is shown and then signed.
-  const plan = accounts.data ? cleanupPlan(accounts.data, { burnMints, closeEmpty }, owner) : null
+  // Only the accounts the token program would let us close are offered, and the server decided that.
+  const emptyCount = wallet.emptyAccounts.filter(isClosable).length
+  const emptyBack = emptyAccountsSolBack(wallet.emptyAccounts)
+  const nothing = burnMints.length === 0 && !(closeEmpty && emptyCount > 0)
+  // Built from the wallet the page already read; exactly this is shown, simulated and then signed.
+  const plan = cleanupPlan(wallet, { burnMints, closeEmpty }, owner)
   const symbolOf = (mint: string) =>
     junk.find((token) => token.mint === mint)?.item.report?.symbol ?? shortAddress(mint)
   const error = cleanup.error && !isWalletCancelled(cleanup.error) ? formatError(cleanup.error) : null
 
-  const review = () => {
-    void accounts.refetch()
-    setStep('review')
-  }
-  const run = () => {
-    if (plan) cleanup.mutate(plan, { onSuccess: onDone })
-  }
+  const run = () => cleanup.mutate(plan, { onSuccess: onDone })
 
   if (step === 'review') {
-    const ready = !!plan && !accounts.isFetching
     return (
       <>
         <SheetHead subtitle="Read it back, then sign." title="Clean up" />
         <SheetBody>
-          {ready && plan ? (
-            <ReviewLines plan={plan} symbolOf={symbolOf} />
-          ) : accounts.error ? (
-            <AppText color={color.high} variant="caption">
-              {formatError(accounts.error)}
-            </AppText>
-          ) : (
-            <AppText color={color.muted} variant="body">
-              Reading your wallet.
-            </AppText>
-          )}
+          <ReviewLines plan={plan} symbolOf={symbolOf} />
         </SheetBody>
         <SheetFoot>
           {error ? (
@@ -181,12 +179,7 @@ function CleanupBody({ junk, onDone, owner, serverEmptyCount }: CleanupProps) {
               {error}
             </AppText>
           ) : null}
-          <Button
-            disabled={!ready || plan.steps.length === 0}
-            label="Sign in wallet"
-            loading={cleanup.isPending}
-            onPress={run}
-          />
+          <Button disabled={plan.steps.length === 0} label="Sign in wallet" loading={cleanup.isPending} onPress={run} />
           <Button label="Back" onPress={() => setStep('choose')} variant="text" />
         </SheetFoot>
       </>
@@ -197,7 +190,9 @@ function CleanupBody({ junk, onDone, owner, serverEmptyCount }: CleanupProps) {
     <>
       <SheetHead subtitle="Choose what goes. Nothing happens without you." title="Clean up" />
       <SheetBody>
-        {emptyCount ? <EmptyGroup checked={closeEmpty} count={emptyCount} onChange={setCloseEmpty} /> : null}
+        {emptyCount > 0 ? (
+          <EmptyGroup checked={closeEmpty} count={emptyCount} onChange={setCloseEmpty} solBack={emptyBack} />
+        ) : null}
         {junk.length > 0 ? (
           <JunkGroup
             chosen={burnMints}
@@ -216,7 +211,7 @@ function CleanupBody({ junk, onDone, owner, serverEmptyCount }: CleanupProps) {
             </AppText>
           </View>
         ) : null}
-        <Button disabled={nothing} label="Review" onPress={review} />
+        <Button disabled={nothing} label="Review" onPress={() => setStep('review')} />
       </SheetFoot>
     </>
   )

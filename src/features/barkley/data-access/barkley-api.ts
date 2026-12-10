@@ -13,10 +13,9 @@ export type {
   TokenLinks,
 } from '@shared/types'
 
+/** Only the status: the proxy stopped telling callers its plan (backend note 11, security audit). */
 export interface HealthStatus {
   status: 'ok'
-  /** `pro` = Analyst key active: bigger batches (20), bigger radar (15). */
-  plan: 'demo' | 'pro'
 }
 
 export interface SearchHit {

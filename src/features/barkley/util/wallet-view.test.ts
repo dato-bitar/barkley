@@ -5,15 +5,19 @@ import type { Holding } from '@/features/barkley/data-access/use-wallet-holdings
 import {
   cardLevel,
   cardLines,
+  cleanupChoreText,
   cleanupDoneText,
   cleanupPlanText,
+  cleanupSkippedText,
   delegateText,
   burnLineText,
   junkNote,
   junkSolBack,
   RENT_PER_TOKEN_ACCOUNT_SOL,
+  revokeSkippedText,
   solBackDoneText,
   solBackText,
+  solText,
   splitWallet,
   uncheckedText,
   tokenAmountText,
@@ -65,7 +69,7 @@ function item(mint: string, risk: RiskLevel | null, priceUsd: number | null = nu
 }
 
 function holding(mint: string, amount: number): Holding {
-  return { amount, mint }
+  return { account: null, accounts: 1, amount, decimals: null, mint, programId: null, rawAmount: null }
 }
 
 /** One wallet from a list of [risk, balance, price]. */
@@ -225,15 +229,18 @@ describe('cardLines', () => {
   })
 })
 
-describe('junkSolBack', () => {
-  it('gives back the rent of every token account it closes', () => {
+describe('SOL that comes back', () => {
+  it('estimates the rent of accounts nobody priced for us', () => {
     expect(junkSolBack(8)).toBeCloseTo(8 * RENT_PER_TOKEN_ACCOUNT_SOL, 10)
     expect(junkSolBack(0)).toBe(0)
   })
-  it('writes the estimate with three decimals and a tilde', () => {
-    expect(solBackText(8)).toBe('~0.016')
-    expect(solBackText(14)).toBe('~0.029')
-    expect(solBackText(1)).toBe('~0.002')
+  it('writes three decimals', () => {
+    expect(solText(0.018353519999999)).toBe('0.018')
+    expect(solText(0)).toBe('0.000')
+  })
+  it('wears a tilde only while something is estimated', () => {
+    expect(solBackText(0.01835352, true)).toBe('0.018')
+    expect(solBackText(junkSolBack(8), false)).toBe('~0.016')
   })
 })
 
@@ -297,12 +304,14 @@ describe('tokenReasonText', () => {
 })
 
 describe('delegateText', () => {
-  const approval = (amount: number | null, unlimited = false) => ({
-    account: 'ACC',
-    amount,
+  const approval = (approvedAmount: number | null, unlimited = false) => ({
+    approvedAmount,
+    balance: 5,
     delegate: 'Dr4ineR000000000000000000000nEr7',
+    frozen: false,
     mint: 'A',
     programId: null,
+    tokenAccount: 'ACC',
     unlimited,
   })
 
@@ -316,19 +325,51 @@ describe('delegateText', () => {
 })
 
 describe('cleanupPlanText', () => {
-  it('names the burns, the accounts and what comes back', () => {
-    expect(cleanupPlanText(2, 12)).toBe('Burn 2 tokens. Close 14 accounts. You get ~0.029 SOL back.')
+  it('names the burns, the accounts and the estimate when something is burned', () => {
+    expect(cleanupPlanText({ burn: 2, emptyClose: 12, exact: false, solBack: junkSolBack(14) })).toBe(
+      'Burn 2 tokens. Close 14 accounts. You get ~0.029 SOL back.',
+    )
   })
-  it('leaves out the burning when nothing is burned', () => {
-    expect(cleanupPlanText(0, 12)).toBe('Close 12 accounts. You get ~0.024 SOL back.')
+  it('leaves out the burning, and then the server rent is exact', () => {
+    expect(cleanupPlanText({ burn: 0, emptyClose: 9, exact: true, solBack: 0.01835352 })).toBe(
+      'Close 9 accounts. You get 0.018 SOL back.',
+    )
   })
   it('speaks of one token and one account in the singular', () => {
-    expect(cleanupPlanText(1, 0)).toBe('Burn 1 token. Close 1 account. You get ~0.002 SOL back.')
+    expect(cleanupPlanText({ burn: 1, emptyClose: 0, exact: false, solBack: junkSolBack(1) })).toBe(
+      'Burn 1 token. Close 1 account. You get ~0.002 SOL back.',
+    )
   })
   it('says which accounts stay because the chain would refuse them', () => {
-    expect(cleanupPlanText(0, 2, 1)).toBe(
-      'Close 2 accounts. You get ~0.004 SOL back. 1 account cannot be cleaned up here and stays.',
+    expect(cleanupPlanText({ burn: 0, emptyClose: 2, exact: true, skipped: 1, solBack: 0.004 })).toBe(
+      'Close 2 accounts. You get 0.004 SOL back. 1 account cannot be cleaned up here and stays.',
     )
+  })
+})
+
+describe('what could not be done', () => {
+  it('counts the accounts that stay', () => {
+    expect(cleanupSkippedText(1)).toBe('1 account cannot be cleaned up here and stays.')
+    expect(cleanupSkippedText(3)).toBe('3 accounts cannot be cleaned up here and stay.')
+  })
+  it('counts the approvals the chain refused', () => {
+    expect(revokeSkippedText(1)).toBe('1 approval could not be taken back right now.')
+    expect(revokeSkippedText(2)).toBe('2 approvals could not be taken back right now.')
+  })
+})
+
+describe('cleanupChoreText', () => {
+  const empty = { count: 9, exact: true, solBack: 0.01835352 }
+
+  it('names the junk when there is junk, and adds its estimated rent', () => {
+    expect(cleanupChoreText(3, empty)).toEqual({ note: 'Get ~0.024 SOL back', title: '3 junk tokens' })
+  })
+  it('names the empty accounts when there is no junk, with the exact rent', () => {
+    expect(cleanupChoreText(0, empty)).toEqual({ note: 'Get 0.018 SOL back', title: '9 empty accounts' })
+  })
+  it('speaks in the singular', () => {
+    expect(cleanupChoreText(0, { count: 1, exact: true, solBack: 0.002 }).title).toBe('1 empty account')
+    expect(cleanupChoreText(1, { count: 0, exact: true, solBack: 0 }).title).toBe('1 junk token')
   })
 })
 
@@ -343,8 +384,9 @@ describe('cleanupDoneText', () => {
 })
 
 describe('done and review wording', () => {
-  it('calls the SOL back an estimate', () => {
-    expect(solBackDoneText(13)).toBe('About 0.027 SOL came back.')
+  it('states the server rent plainly, and calls an estimate an estimate', () => {
+    expect(solBackDoneText(0.01835352, true)).toBe('0.018 SOL came back.')
+    expect(solBackDoneText(junkSolBack(13), false)).toBe('About 0.027 SOL came back.')
   })
   it('names the exact amount burned', () => {
     expect(burnLineText('TRT', 1_000_000)).toBe('Burn 1,000,000 TRT')

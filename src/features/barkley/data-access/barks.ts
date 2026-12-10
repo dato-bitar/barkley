@@ -25,11 +25,22 @@ export interface BarksCheckResult {
 
 let cachedPlan: 'demo' | 'pro' | null = null
 
-/** Reads the plan once per app run; an unreachable health endpoint falls back to the smaller demo limit. */
+/**
+ * A token every CoinGecko plan knows (API.md uses it as its own example). Top holders are the one
+ * endpoint only the analyst key serves, so a 404 for this mint means the small plan is in use.
+ */
+const PROBE_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+
+/**
+ * How many mints one check may carry. `/v1/health` no longer tells us the plan (backend note 11), so
+ * the holders endpoint answers it instead: 200 = analyst key, 404 = demo key. Asked once per app run,
+ * and anything unexpected keeps the smaller limit, which never gets a request rejected.
+ */
 async function resolveMintLimit(): Promise<number> {
   if (!cachedPlan) {
     try {
-      cachedPlan = (await barkleyApi.health()).plan
+      await barkleyApi.holders(PROBE_MINT)
+      cachedPlan = 'pro'
     } catch {
       return MINT_LIMITS.demo
     }

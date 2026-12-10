@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   burnInstruction,
-  chunkInstructions,
+  chunkSteps,
   closeAccountInstruction,
   revokeInstruction,
   TOKEN_2022_PROGRAM,
@@ -69,23 +69,30 @@ describe('closeAccountInstruction', () => {
   })
 })
 
-describe('chunkInstructions', () => {
-  const list = Array.from({ length: 17 }, (_, at) =>
-    revokeInstruction({ account, owner, programId: at % 2 === 0 ? TOKEN_PROGRAM : TOKEN_2022_PROGRAM }),
-  )
+describe('chunkSteps', () => {
+  const one = (at: number) => ({
+    instructions: [revokeInstruction({ account, owner, programId: at % 2 === 0 ? TOKEN_PROGRAM : TOKEN_2022_PROGRAM })],
+  })
+  const list = Array.from({ length: 17 }, (_, at) => one(at))
 
   it('fills transactions up to the limit and keeps the order', () => {
-    const chunks = chunkInstructions(list, 8)
+    const chunks = chunkSteps(list, 8)
     expect(chunks.map((chunk) => chunk.length)).toEqual([8, 8, 1])
     expect(chunks.flat()).toEqual(list)
   })
 
+  it('never breaks a step apart, so a burn and its close stay together', () => {
+    const pair = { instructions: [one(0).instructions[0] as Instruction, one(1).instructions[0] as Instruction] }
+    const steps = [...Array.from({ length: 7 }, (_, at) => one(at)), pair]
+    expect(chunkSteps(steps, 8).map((chunk) => chunk.length)).toEqual([7, 1])
+  })
+
   it('answers with nothing for nothing', () => {
-    expect(chunkInstructions([], 8)).toEqual([])
+    expect(chunkSteps([], 8)).toEqual([])
   })
 
   it('never builds an empty transaction', () => {
-    expect(chunkInstructions(list.slice(0, 8), 8)).toHaveLength(1)
+    expect(chunkSteps(list.slice(0, 8), 8)).toHaveLength(1)
   })
 })
 

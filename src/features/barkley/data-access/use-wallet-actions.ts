@@ -1,15 +1,17 @@
 // The two things the Wallet page really does on chain: take back approvals, and clean up junk.
-// Each transaction is confirmed before the next is sent, so when one fails the user is told exactly
-// what already happened instead of "something went wrong" after half a clean-up.
+// Every transaction is simulated first, so a step the chain would refuse never reaches the wallet
+// prompt. Each one is then confirmed before the next is sent, so when one fails the user is told
+// exactly what already happened instead of "something went wrong" after half a clean-up.
 import type { Address, Instruction, Signature } from '@solana/kit'
 import { useMutation } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useCallback } from 'react'
 
-import { type CleanupPlan, packTransactions } from '@/features/barkley/data-access/cleanup-plan'
+import { type CleanupPlan, packTransactions, stepsSolBack } from '@/features/barkley/data-access/cleanup-plan'
 import type { TokenApproval } from '@/features/barkley/data-access/holdings'
-import { chunkInstructions, revokeInstruction, TOKEN_PROGRAM } from '@/features/barkley/data-access/token-instructions'
-import { fetchTokenAccounts, type TokenAccount } from '@/features/barkley/data-access/use-token-accounts'
+import { screenTransactions, type SignableStep } from '@/features/barkley/data-access/simulate-steps'
+import { transactionSimulator } from '@/features/barkley/data-access/simulate-transaction'
+import { chunkSteps, revokeInstruction, TOKEN_PROGRAM } from '@/features/barkley/data-access/token-instructions'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
 
 const CONFIRM_EVERY_MS = 1_500
@@ -18,6 +20,12 @@ const CONFIRM_TRIES = 40
 export interface CleanupResult {
   burned: number
   emptyClosed: number
+  /** SOL the closed accounts pay back. */
+  solBack: number
+  /** True when the server priced every closed account: then the figure above is exact. */
+  solBackExact: boolean
+  /** Accounts the simulation took out of the plan, so the done screen can name them. */
+  skipped: number
   /** Confirmed transactions, in order. */
   signatures: string[]
   /** Set when a later transaction failed after earlier ones went through. */
@@ -26,6 +34,8 @@ export interface CleanupResult {
 
 export interface RevokeResult {
   revoked: number
+  /** Approvals the chain refused to take back right now (a frozen account, for instance). */
+  skipped: number
   failure: unknown
 }
 
@@ -80,30 +90,39 @@ function useSendInOrder() {
   )
 }
 
-/** Which program owns an account: from the server when it says, otherwise from the chain. */
-function programOf(approval: TokenApproval, live: readonly TokenAccount[]): Address {
-  const found = live.find((account) => account.account === approval.account)
-  return (approval.programId ?? found?.programId ?? TOKEN_PROGRAM) as Address
+/** One revoke, kept next to its approval so a refused one can be named and counted. */
+interface RevokeStep extends SignableStep {
+  instructions: Instruction[]
 }
 
 /**
  * Takes back the approvals the user ticked. Moves no tokens; it only costs the network fee.
- * The program id has to be right, so the chain is asked whenever the server did not say.
+ * The token account and its program both come from the server, so nothing has to be looked up.
  */
 export function useRevokeApprovals(owner: Address) {
   const send = useSendInOrder()
 
   return useMutation({
     mutationFn: async (approvals: readonly TokenApproval[]): Promise<RevokeResult> => {
-      if (approvals.length === 0) return { failure: null, revoked: 0 }
-      const live = approvals.some((approval) => approval.programId === null) ? await fetchTokenAccounts(owner) : []
-      const instructions = approvals.map((approval) =>
-        revokeInstruction({ account: approval.account as Address, owner, programId: programOf(approval, live) }),
+      if (approvals.length === 0) return { failure: null, revoked: 0, skipped: 0 }
+      const steps = approvals.map((approval): RevokeStep => ({
+        instructions: [
+          revokeInstruction({
+            account: approval.tokenAccount as Address,
+            owner,
+            // The server names the program; the plain token program is only a last resort.
+            programId: (approval.programId ?? TOKEN_PROGRAM) as Address,
+          }),
+        ],
+      }))
+      const { kept, skipped } = await screenTransactions(chunkSteps(steps), transactionSimulator(owner))
+      if (kept.length === 0) throw new Error('None of these approvals can be taken back right now.')
+      const transactions = chunkSteps(kept)
+      const { failure, signatures } = await send(
+        transactions.map((group) => group.flatMap((step) => step.instructions)),
       )
-      const transactions = chunkInstructions(instructions)
-      const { failure, signatures } = await send(transactions)
-      const revoked = transactions.slice(0, signatures.length).reduce((sum, chunk) => sum + chunk.length, 0)
-      return { failure, revoked }
+      const revoked = transactions.slice(0, signatures.length).reduce((sum, group) => sum + group.length, 0)
+      return { failure, revoked, skipped }
     },
   })
 }
@@ -113,20 +132,29 @@ export function useRevokeApprovals(owner: Address) {
  * The plan holds the exact amounts the user saw; if a balance changed since, that transaction fails
  * whole on chain and burns nothing more than was shown.
  */
-export function useCleanupWallet() {
+export function useCleanupWallet(owner: Address) {
   const send = useSendInOrder()
 
   return useMutation({
     mutationFn: async (plan: CleanupPlan): Promise<CleanupResult> => {
-      const transactions = packTransactions(plan.steps)
-      if (transactions.length === 0) throw new Error('Nothing was selected, so nothing was signed.')
+      if (plan.steps.length === 0) throw new Error('Nothing was selected, so nothing was signed.')
+      const planned = packTransactions(plan.steps).map((transaction) => transaction.steps)
+      const screened = await screenTransactions(planned, transactionSimulator(owner))
+      if (screened.kept.length === 0) throw new Error('None of this can be cleaned up right now.')
+
+      const transactions = packTransactions(screened.kept)
       const { failure, signatures } = await send(transactions.map((transaction) => transaction.instructions))
       const done = transactions.slice(0, signatures.length)
+      const { exact, solBack } = stepsSolBack(done.flatMap((transaction) => transaction.steps))
       return {
         burned: done.reduce((sum, transaction) => sum + transaction.burned, 0),
         emptyClosed: done.reduce((sum, transaction) => sum + transaction.emptyClosed, 0),
         failure,
         signatures,
+        // Only what the simulation took out: what the plan already left out was said on the review step.
+        skipped: screened.skipped,
+        solBack,
+        solBackExact: exact,
       }
     },
   })

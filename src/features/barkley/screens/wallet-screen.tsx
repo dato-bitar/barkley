@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { emptyAccountsSolBack, isClosable } from '@/features/barkley/data-access/cleanup-plan'
 import { useTokenReports } from '@/features/barkley/data-access/use-barkley-queries'
 import type { CleanupResult } from '@/features/barkley/data-access/use-wallet-actions'
 import { MAX_HOLDINGS, useWalletHoldings } from '@/features/barkley/data-access/use-wallet-holdings'
@@ -23,7 +24,7 @@ import { WalletEmptyCard, WalletTokenRows, WalletVerdictCard } from '@/features/
 import { BarkleyCard } from '@/features/barkley/ui/barkley-card'
 import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { timeAgo } from '@/features/barkley/util/format'
-import { walletConnectErrorText } from '@/features/barkley/util/wallet-errors'
+import { isWalletTooBig, WALLET_TOO_BIG_TEXT, walletConnectErrorText } from '@/features/barkley/util/wallet-errors'
 import {
   cardLevel,
   splitWallet,
@@ -33,6 +34,7 @@ import {
   walletTotalUsd,
 } from '@/features/barkley/util/wallet-view'
 import { AppText, Button, ErrorState, SkeletonSection } from '@/features/ui'
+import { inkInset, visibleGap } from '@/features/ui/ink'
 import { color, size, space } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
 
@@ -77,11 +79,18 @@ function Guard({
   const { junk, real, unchecked } = splitWallet(tokens)
   const level = cardLevel(real)
   const listed = tokensAtLevel(real, level)
-  const delegations = own ? (holdings.data?.delegations ?? []) : []
+  const approvals = own ? (holdings.data?.approvals ?? []) : []
   const symbolOf = (mint: string) => tokens.find((token) => token.mint === mint)?.item.report?.symbol ?? null
+
+  // Everything Clean up can act on: the junk tokens above, plus the accounts with nothing in them.
+  const emptyAccounts = own ? (holdings.data?.emptyAccounts ?? []) : []
+  const empty = { count: emptyAccounts.filter(isClosable).length, ...emptyAccountsSolBack(emptyAccounts) }
+  const chores = junk.length > 0 || empty.count > 0
 
   const loading = holdings.isPending || (held.length > 0 && reports.isPending)
   const error = holdings.error ?? reports.error
+  // A wallet with thousands of token accounts will not get smaller, so that one gets no Try again.
+  const tooBig = isWalletTooBig(holdings.error)
   const checkedAt = Math.max(holdings.dataUpdatedAt, reports.dataUpdatedAt)
 
   if (cleaned) return <WalletCleanupDone onClose={() => setCleaned(null)} owner={owner} result={cleaned} />
@@ -121,6 +130,8 @@ function Guard({
                 <SkeletonSection rows={2} />
               </View>
             </>
+          ) : tooBig ? (
+            <ErrorState text={WALLET_TOO_BIG_TEXT} title="Too many tokens" />
           ) : error ? (
             <ErrorState onRetry={refresh} text={formatError(error)} title="Barkley lost the scent" />
           ) : real.length === 0 && junk.length === 0 && unchecked.length > 0 ? (
@@ -128,9 +139,9 @@ function Guard({
           ) : real.length === 0 ? (
             <>
               <WalletEmptyCard junkOnly={junk.length > 0} />
-              {own && junk.length > 0 ? (
+              {chores ? (
                 <View style={styles.chore}>
-                  <CleanupChore count={junk.length} onPress={() => setSheet('cleanup')} />
+                  <CleanupChore empty={empty} junkCount={junk.length} onPress={() => setSheet('cleanup')} />
                 </View>
               ) : null}
             </>
@@ -151,14 +162,15 @@ function Guard({
                   variant="text"
                 />
               </View>
-              {delegations.length > 0 ? (
+              {/* No row at all when there is no approval: an empty list is not proof of safety. */}
+              {approvals.length > 0 ? (
                 <View style={styles.chore}>
-                  <RevokeChore count={delegations.length} onPress={() => setSheet('revoke')} />
+                  <RevokeChore count={approvals.length} onPress={() => setSheet('revoke')} />
                 </View>
               ) : null}
-              {own && junk.length > 0 ? (
+              {chores ? (
                 <View style={styles.junk}>
-                  <CleanupChore count={junk.length} onPress={() => setSheet('cleanup')} />
+                  <CleanupChore empty={empty} junkCount={junk.length} onPress={() => setSheet('cleanup')} />
                 </View>
               ) : null}
             </>
@@ -188,7 +200,7 @@ function Guard({
       <SideDrawer onClose={() => setDrawer(false)} open={drawer} />
       <WalletSwitchSheet onClose={() => setSheet('none')} open={sheet === 'switch'} />
       <WalletRevokeSheet
-        delegations={delegations}
+        approvals={approvals}
         onClose={() => setSheet('none')}
         onDone={refresh}
         open={sheet === 'revoke'}
@@ -205,7 +217,7 @@ function Guard({
         }}
         open={sheet === 'cleanup'}
         owner={owner}
-        serverEmptyCount={holdings.data?.emptyAccounts.length ?? 0}
+        wallet={{ emptyAccounts, items: held }}
       />
     </View>
   )
@@ -237,7 +249,8 @@ export function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space.page, paddingTop: space.section },
+  // 32 from the token count to the card, measured from the line you see, not from its line box.
+  body: { paddingHorizontal: space.page, paddingTop: visibleGap(space.section, inkInset('caption').below) },
   centred: { textAlign: 'center' },
   chore: { marginTop: space.section },
   foot: { gap: space.xs, marginTop: space.section },

@@ -7,7 +7,7 @@ import type { TokenApproval } from '@/features/barkley/data-access/holdings'
 import { useRevokeApprovals } from '@/features/barkley/data-access/use-wallet-actions'
 import { shortAddress } from '@/features/barkley/ui/risk-style'
 import { isWalletCancelled } from '@/features/barkley/util/wallet-errors'
-import { delegateText } from '@/features/barkley/util/wallet-view'
+import { delegateText, revokeSkippedText } from '@/features/barkley/util/wallet-view'
 import {
   AppText,
   BottomSheet,
@@ -24,7 +24,8 @@ import { color } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
 
 interface RevokeProps {
-  delegations: readonly TokenApproval[]
+  /** One open approval per token account, exactly as the server listed them. */
+  approvals: readonly TokenApproval[]
   onClose: () => void
   /** Called after the wallet signed, so the page reads the approvals again. */
   onDone: () => void
@@ -34,17 +35,24 @@ interface RevokeProps {
 }
 
 /** Mounted only while the sheet is open, so every run starts with everything ticked and no old error. */
-function RevokeBody({ delegations, onClose, onDone, owner, symbolOf }: RevokeProps) {
-  const [chosen, setChosen] = useState<readonly string[]>(() => delegations.map((approval) => approval.account))
+function RevokeBody({ approvals, onClose, onDone, owner, symbolOf }: RevokeProps) {
+  const [chosen, setChosen] = useState<readonly string[]>(() => approvals.map((approval) => approval.tokenAccount))
   const revoke = useRevokeApprovals(owner)
 
   const toggle = (account: string, on: boolean) =>
     setChosen((before) => (on ? [...before, account] : before.filter((item) => item !== account)))
 
-  const selected = delegations.filter((approval) => chosen.includes(approval.account))
-  const partly = revoke.data?.failure ? revoke.data : null
+  const selected = approvals.filter((approval) => chosen.includes(approval.tokenAccount))
+  const done = revoke.data
+  const partly = done && (done.failure !== null || done.skipped > 0) ? done : null
   const error = partly
-    ? `${partly.revoked} of ${selected.length} revoked. ${formatError(partly.failure)}`
+    ? [
+        `${partly.revoked} of ${selected.length} revoked.`,
+        partly.skipped > 0 ? revokeSkippedText(partly.skipped) : null,
+        partly.failure !== null ? formatError(partly.failure) : null,
+      ]
+        .filter((part) => part !== null)
+        .join(' ')
     : revoke.error && !isWalletCancelled(revoke.error)
       ? formatError(revoke.error)
       : null
@@ -54,7 +62,7 @@ function RevokeBody({ delegations, onClose, onDone, owner, symbolOf }: RevokePro
       onSuccess: (result) => {
         onDone()
         // Half done: the page reads the wallet again, and the sheet stays to say what is left.
-        if (!result.failure) onClose()
+        if (result.failure === null && result.skipped === 0) onClose()
       },
     })
 
@@ -63,19 +71,19 @@ function RevokeBody({ delegations, onClose, onDone, owner, symbolOf }: RevokePro
       <SheetHead subtitle="These tokens can be moved without your signature." title="Revoke permissions" />
       <SheetBody>
         <Rows>
-          {delegations.map((approval) => {
+          {approvals.map((approval) => {
             const name = symbolOf(approval.mint) ?? shortAddress(approval.mint)
             return (
               <Row
-                key={approval.account}
+                key={approval.tokenAccount}
                 leading={<TokenAvatar size={40} symbol={symbolOf(approval.mint) ?? undefined} />}
                 subtitle={delegateText(approval)}
                 title={name}
                 trailing={
                   <Checkbox
-                    checked={chosen.includes(approval.account)}
+                    checked={chosen.includes(approval.tokenAccount)}
                     label={`Revoke ${name}`}
-                    onChange={(on) => toggle(approval.account, on)}
+                    onChange={(on) => toggle(approval.tokenAccount, on)}
                   />
                 }
               />

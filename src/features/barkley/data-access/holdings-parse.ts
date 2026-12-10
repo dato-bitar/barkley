@@ -1,10 +1,11 @@
-// Reads the proxy's `/v1/holdings` answer (API-REQUESTS K and K2). One unreadable entry never empties the
-// whole wallet, and a field the server does not send yet stays absent instead of being invented.
+// Reads the proxy's `/v1/holdings` answer field by field, as API.md documents it (request K2).
+// One unreadable entry never empties the whole wallet, and a missing field stays null instead of
+// being invented: the actions below build real transactions from these numbers.
 import type {
+  EmptyAccount,
   Holding,
   HoldingsView,
   SolBalance,
-  TokenAccountRef,
   TokenApproval,
 } from '@/features/barkley/data-access/holdings'
 
@@ -20,6 +21,12 @@ function finite(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/** A count the server sends; anything else reads as one account, which offers the fewest actions. */
+function count(value: unknown): number {
+  const number = finite(value)
+  return number !== null && Number.isInteger(number) && number > 0 ? number : 1
+}
+
 /** Base units as the chain stores them. They can exceed `Number.MAX_SAFE_INTEGER`, so only digits are accepted. */
 function baseUnits(value: unknown): bigint | null {
   const digits = typeof value === 'number' && Number.isInteger(value) ? String(value) : text(value)
@@ -33,6 +40,7 @@ function holdingOf(item: unknown): Holding | null {
   if (mint === null || amount === null || amount <= 0) return null
   return {
     account: text(item.account),
+    accounts: count(item.accounts),
     amount,
     decimals: finite(item.decimals),
     mint,
@@ -41,28 +49,38 @@ function holdingOf(item: unknown): Holding | null {
   }
 }
 
-/** An approval from the proxy's `approvals` list, or one carried on a token entry itself (K2). */
-function approvalOf(entry: unknown, fallbackMint: string | null = null): TokenApproval | null {
+/** One open approval. Without a mint, an account and a delegate there is nothing to show or revoke. */
+function approvalOf(entry: unknown): TokenApproval | null {
   if (!isRecord(entry)) return null
-  const mint = text(entry.mint) ?? fallbackMint
-  const account = text(entry.tokenAccount) ?? text(entry.account)
+  const mint = text(entry.mint)
+  const tokenAccount = text(entry.tokenAccount)
   const delegate = text(entry.delegate)
-  if (mint === null || account === null || delegate === null) return null
-  const approved = finite(entry.approvedAmount) ?? finite(entry.delegatedAmount)
+  if (mint === null || tokenAccount === null || delegate === null) return null
+  const approved = finite(entry.approvedAmount)
   return {
-    account,
-    amount: approved !== null && approved > 0 ? approved : null,
+    approvedAmount: approved !== null && approved > 0 ? approved : null,
+    balance: finite(entry.balance),
     delegate,
+    frozen: entry.frozen === true,
     mint,
     programId: text(entry.programId),
+    tokenAccount,
     unlimited: entry.unlimited === true,
   }
 }
 
-function accountRefOf(entry: unknown): TokenAccountRef | null {
+function emptyAccountOf(entry: unknown): EmptyAccount | null {
   if (!isRecord(entry)) return null
-  const account = text(entry.account) ?? text(entry.tokenAccount)
-  return account === null ? null : { account, programId: text(entry.programId) }
+  const account = text(entry.account)
+  if (account === null) return null
+  return {
+    account,
+    // Only the server knows whether the token program would refuse this one; unsaid means no.
+    closable: entry.closable === true,
+    mint: text(entry.mint),
+    programId: text(entry.programId),
+    rentSol: finite(entry.rentSol),
+  }
 }
 
 function readAll<T>(list: unknown, read: (entry: unknown) => T | null): T[] {
@@ -73,17 +91,7 @@ function readAll<T>(list: unknown, read: (entry: unknown) => T | null): T[] {
   })
 }
 
-/** Approvals from the dedicated list, then any the token entries carry; one account is never listed twice. */
-function delegationsOf(data: Record<string, unknown>, items: readonly unknown[]): TokenApproval[] {
-  const listed = readAll(data.approvals, (entry) => approvalOf(entry))
-  const seen = new Set(listed.map((approval) => approval.account))
-  const extra = readAll(items, (item) => (isRecord(item) ? approvalOf(item, text(item.mint)) : null)).filter(
-    (approval) => !seen.has(approval.account),
-  )
-  return [...listed, ...extra]
-}
-
-/** `solBalance` is what the proxy sends today; `sol: { amount, priceUsd }` is request K2. */
+/** `sol: { amount, priceUsd }` is request K2; `solBalance` is the older field, kept for old servers. */
 function solOf(data: Record<string, unknown>): SolBalance | null {
   const sol = isRecord(data.sol) ? data.sol : null
   const amount = finite(sol?.amount) ?? finite(data.solBalance)
@@ -97,8 +105,11 @@ function solOf(data: Record<string, unknown>): SolBalance | null {
 export function parseHoldings(data: unknown): HoldingsView | null {
   if (!isRecord(data) || !Array.isArray(data.items)) return null
   return {
-    delegations: delegationsOf(data, data.items),
-    emptyAccounts: readAll(data.emptyAccounts, accountRefOf),
+    approvals: readAll(data.approvals, approvalOf),
+    approvalsTruncated: data.approvalsTruncated === true,
+    emptyAccounts: readAll(data.emptyAccounts, emptyAccountOf),
+    emptyAccountsRentSol: finite(data.emptyAccountsRentSol),
+    emptyAccountsTruncated: data.emptyAccountsTruncated === true,
     items: readAll(data.items, holdingOf),
     sol: solOf(data),
     truncated: data.truncated === true,

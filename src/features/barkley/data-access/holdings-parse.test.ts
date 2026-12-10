@@ -2,30 +2,157 @@ import { describe, expect, it } from 'vitest'
 
 import { parseHoldings } from '@/features/barkley/data-access/holdings-parse'
 
-const EMPTY = { delegations: [], emptyAccounts: [], items: [], sol: null, truncated: false }
-
-function token(mint: string, amount: number) {
-  return { account: null, amount, decimals: null, mint, programId: null, rawAmount: null }
+const EMPTY = {
+  approvals: [],
+  approvalsTruncated: false,
+  emptyAccounts: [],
+  emptyAccountsRentSol: null,
+  emptyAccountsTruncated: false,
+  items: [],
+  sol: null,
+  truncated: false,
 }
 
-describe('parseHoldings', () => {
+/** The example answer printed in docs/API.md under `GET /v1/holdings`, field for field. */
+const DOCUMENTED = {
+  approvals: [
+    {
+      approvedAmount: 1000,
+      balance: 5,
+      delegate: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+      frozen: false,
+      mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      programId: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+      tokenAccount: '7UX2i7SucgLMQcfZ75s3VXmZZY4YRUyJN9X1RgfMoDUi',
+      unlimited: false,
+    },
+  ],
+  approvalsTruncated: false,
+  emptyAccounts: [
+    {
+      account: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin',
+      closable: true,
+      mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      programId: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+      rentSol: 0.00207408,
+    },
+  ],
+  emptyAccountsRentSol: 0.00411336,
+  emptyAccountsTruncated: false,
+  items: [
+    {
+      account: '7UX2i7SucgLMQcfZ75s3VXmZZY4YRUyJN9X1RgfMoDUi',
+      accounts: 1,
+      amount: 12.5,
+      decimals: 6,
+      delegate: null,
+      delegatedAmount: 0,
+      mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      programId: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+      rawAmount: '12500000',
+      unlimited: false,
+    },
+  ],
+  owner: 'B56RWQGf9RFw7t8gxPzrRvk5VRmB5DoF94aLoJ25YtvG',
+  sol: { amount: 1.25, priceUsd: 187.5 },
+  solBalance: 1.25,
+  truncated: false,
+}
+
+describe('parseHoldings, the documented answer', () => {
+  const view = parseHoldings(DOCUMENTED)
+
+  it('reads the token with its account, its program and its base units', () => {
+    expect(view?.items).toEqual([
+      {
+        account: '7UX2i7SucgLMQcfZ75s3VXmZZY4YRUyJN9X1RgfMoDUi',
+        accounts: 1,
+        amount: 12.5,
+        decimals: 6,
+        mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        programId: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+        rawAmount: 12500000n,
+      },
+    ])
+  })
+
+  it('reads the priced SOL balance', () => {
+    expect(view?.sol).toEqual({ amount: 1.25, priceUsd: 187.5 })
+  })
+
+  it('reads the approval with the token account and the program that owns it', () => {
+    expect(view?.approvals).toEqual([
+      {
+        approvedAmount: 1000,
+        balance: 5,
+        delegate: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+        frozen: false,
+        mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        programId: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+        tokenAccount: '7UX2i7SucgLMQcfZ75s3VXmZZY4YRUyJN9X1RgfMoDUi',
+        unlimited: false,
+      },
+    ])
+  })
+
+  it('reads the empty account with the rent it pays back and whether it can be closed', () => {
+    expect(view?.emptyAccounts).toEqual([
+      {
+        account: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin',
+        closable: true,
+        mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        programId: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+        rentSol: 0.00207408,
+      },
+    ])
+    expect(view?.emptyAccountsRentSol).toBe(0.00411336)
+  })
+
+  it('reads the three truncation flags separately', () => {
+    expect([view?.truncated, view?.approvalsTruncated, view?.emptyAccountsTruncated]).toEqual([false, false, false])
+  })
+})
+
+describe('parseHoldings, tokens', () => {
   it('keeps every token with a positive amount, in the server order', () => {
     const data = {
       items: [
         { amount: 12.5, mint: 'A' },
         { amount: 3, mint: 'B' },
       ],
-      owner: 'W',
-      truncated: false,
     }
-    expect(parseHoldings(data)?.items).toEqual([token('A', 12.5), token('B', 3)])
+    expect(parseHoldings(data)?.items.map((item) => item.mint)).toEqual(['A', 'B'])
   })
 
   it('drops entries it cannot read instead of failing the wallet', () => {
     const data = {
       items: [{ amount: 1, mint: 'A' }, { mint: 'B' }, { amount: 0, mint: 'C' }, null, { amount: 2, mint: '' }],
     }
-    expect(parseHoldings(data)?.items).toEqual([token('A', 1)])
+    expect(parseHoldings(data)?.items.map((item) => item.mint)).toEqual(['A'])
+  })
+
+  it('reads one account when the server does not count them, so nothing is burned by guess', () => {
+    const data = {
+      items: [
+        { accounts: 'two', amount: 1, mint: 'A' },
+        { amount: 1, mint: 'B' },
+      ],
+    }
+    expect(parseHoldings(data)?.items.map((item) => item.accounts)).toEqual([1, 1])
+  })
+
+  it('reads how many accounts hold the same token', () => {
+    expect(parseHoldings({ items: [{ accounts: 2, amount: 1, mint: 'A' }] })?.items[0]?.accounts).toBe(2)
+  })
+
+  it('reads a raw amount larger than a JavaScript number can hold', () => {
+    const data = { items: [{ amount: 1, mint: 'A', rawAmount: '18446744073709551615' }] }
+    expect(parseHoldings(data)?.items[0]?.rawAmount).toBe(18446744073709551615n)
+  })
+
+  it('ignores a raw amount that is not a plain count of base units', () => {
+    const data = { items: [{ amount: 1, mint: 'A', rawAmount: '1.5e9' }] }
+    expect(parseHoldings(data)?.items[0]?.rawAmount).toBeNull()
   })
 
   it('rejects an answer without a list', () => {
@@ -43,14 +170,14 @@ describe('parseHoldings', () => {
 })
 
 describe('parseHoldings, SOL balance', () => {
-  it('reads the balance the proxy sends today, without a price', () => {
+  it('reads the older plain balance, without a price', () => {
     expect(parseHoldings({ items: [], solBalance: 1.25 })?.sol).toEqual({ amount: 1.25, priceUsd: null })
   })
 
-  it('reads the priced balance of request K2', () => {
-    expect(parseHoldings({ items: [], sol: { amount: 2, priceUsd: 180.5 } })?.sol).toEqual({
+  it('keeps the amount when only the price is missing', () => {
+    expect(parseHoldings({ items: [], sol: { amount: 2, priceUsd: null } })?.sol).toEqual({
       amount: 2,
-      priceUsd: 180.5,
+      priceUsd: null,
     })
   })
 
@@ -59,73 +186,63 @@ describe('parseHoldings, SOL balance', () => {
   })
 })
 
-describe('parseHoldings, token account details of request K2', () => {
-  it('reads the account, its program, the raw amount and the decimals', () => {
-    const data = {
-      items: [{ account: 'ACC', amount: 1.5, decimals: 6, mint: 'A', programId: 'TOKEN', rawAmount: '1500000' }],
-    }
-    expect(parseHoldings(data)?.items).toEqual([
-      { account: 'ACC', amount: 1.5, decimals: 6, mint: 'A', programId: 'TOKEN', rawAmount: 1500000n },
-    ])
-  })
-
-  it('reads a raw amount larger than a JavaScript number can hold', () => {
-    const data = { items: [{ amount: 1, mint: 'A', rawAmount: '18446744073709551615' }] }
-    expect(parseHoldings(data)?.items[0]?.rawAmount).toBe(18446744073709551615n)
-  })
-
-  it('ignores a raw amount that is not a plain count of base units', () => {
-    const data = { items: [{ amount: 1, mint: 'A', rawAmount: '1.5e9' }] }
-    expect(parseHoldings(data)?.items[0]?.rawAmount).toBeNull()
-  })
-
-  it('lists the empty accounts, so Clean up can offer to close them', () => {
-    const data = { emptyAccounts: [{ account: 'E1', programId: 'TOKEN' }, { account: 'E2' }, {}], items: [] }
-    expect(parseHoldings(data)?.emptyAccounts).toEqual([
-      { account: 'E1', programId: 'TOKEN' },
-      { account: 'E2', programId: null },
-    ])
-  })
-})
-
 describe('parseHoldings, approvals', () => {
-  it('reads the proxy approvals, unlimited ones included', () => {
+  it('reads an unlimited approval as unlimited, whatever amount came with it', () => {
+    const data = {
+      approvals: [{ approvedAmount: 9, delegate: 'D', mint: 'B', tokenAccount: 'ACC', unlimited: true }],
+      items: [],
+    }
+    expect(parseHoldings(data)?.approvals[0]).toMatchObject({ approvedAmount: 9, unlimited: true })
+  })
+
+  it('reads a frozen account and an unreadable balance', () => {
+    const data = {
+      approvals: [{ delegate: 'D', frozen: true, mint: 'B', tokenAccount: 'ACC' }],
+      items: [],
+    }
+    expect(parseHoldings(data)?.approvals[0]).toMatchObject({ approvedAmount: null, balance: null, frozen: true })
+  })
+
+  it('ignores an entry without a delegate or without its token account', () => {
     const data = {
       approvals: [
-        { approvedAmount: 1000, delegate: 'D1', mint: 'A', tokenAccount: 'ACC1', unlimited: false },
-        { approvedAmount: 9, delegate: 'D2', mint: 'B', tokenAccount: 'ACC2', unlimited: true },
+        { delegate: null, mint: 'A', tokenAccount: 'ACC' },
+        { delegate: 'D', mint: 'A' },
       ],
       items: [],
     }
-    expect(parseHoldings(data)?.delegations).toEqual([
-      { account: 'ACC1', amount: 1000, delegate: 'D1', mint: 'A', programId: null, unlimited: false },
-      { account: 'ACC2', amount: 9, delegate: 'D2', mint: 'B', programId: null, unlimited: true },
+    expect(parseHoldings(data)?.approvals).toEqual([])
+  })
+
+  it('never reads an approval out of a token entry: items describe only the biggest account', () => {
+    const data = {
+      items: [{ account: 'ACC', amount: 5, delegate: 'D', delegatedAmount: 2, mint: 'A' }],
+    }
+    expect(parseHoldings(data)?.approvals).toEqual([])
+  })
+
+  it('marks a list the server had to cut short', () => {
+    expect(parseHoldings({ approvalsTruncated: true, items: [] })?.approvalsTruncated).toBe(true)
+  })
+})
+
+describe('parseHoldings, empty accounts', () => {
+  it('keeps what the server said about each one, closable or not', () => {
+    const data = {
+      emptyAccounts: [
+        { account: 'E1', closable: true, mint: 'A', programId: 'TOKEN', rentSol: 0.002 },
+        { account: 'E2', closable: false },
+        {},
+      ],
+      items: [],
+    }
+    expect(parseHoldings(data)?.emptyAccounts).toEqual([
+      { account: 'E1', closable: true, mint: 'A', programId: 'TOKEN', rentSol: 0.002 },
+      { account: 'E2', closable: false, mint: null, programId: null, rentSol: null },
     ])
   })
 
-  it('reads an approval carried on a token entry (request K2)', () => {
-    const data = {
-      items: [{ account: 'ACC', amount: 5, delegate: 'D', delegatedAmount: 2, mint: 'A', programId: 'TOKEN' }],
-    }
-    expect(parseHoldings(data)?.delegations).toEqual([
-      { account: 'ACC', amount: 2, delegate: 'D', mint: 'A', programId: 'TOKEN', unlimited: false },
-    ])
-  })
-
-  it('never lists the same token account twice', () => {
-    const data = {
-      approvals: [{ approvedAmount: 1000, delegate: 'D', mint: 'A', tokenAccount: 'ACC' }],
-      items: [{ account: 'ACC', amount: 5, delegate: 'D', delegatedAmount: 1000, mint: 'A' }],
-    }
-    expect(parseHoldings(data)?.delegations).toHaveLength(1)
-  })
-
-  it('ignores an entry without a delegate, which is the normal case', () => {
-    const data = { items: [{ account: 'ACC', amount: 5, delegate: null, mint: 'A' }] }
-    expect(parseHoldings(data)?.delegations).toEqual([])
-  })
-
-  it('stays empty while the server reports no approvals', () => {
-    expect(parseHoldings({ items: [] })?.delegations).toEqual([])
+  it('treats an account without the flag as not closable, so nothing is offered by guess', () => {
+    expect(parseHoldings({ emptyAccounts: [{ account: 'E' }], items: [] })?.emptyAccounts[0]?.closable).toBe(false)
   })
 })

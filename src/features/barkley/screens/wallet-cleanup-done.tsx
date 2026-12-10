@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { CleanupResult } from '@/features/barkley/data-access/use-wallet-actions'
 import { isWalletCancelled } from '@/features/barkley/util/wallet-errors'
-import { cleanupDoneText, solBackDoneText } from '@/features/barkley/util/wallet-view'
+import { cleanupDoneText, cleanupSkippedText, solBackDoneText } from '@/features/barkley/util/wallet-view'
 import { AppText, Barkley, Button, Tap } from '@/features/ui'
 import { color, space } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
@@ -31,8 +31,7 @@ export function WalletCleanupDone({
   result: CleanupResult
 }) {
   const insets = useSafeAreaInsets()
-  const closed = result.burned + result.emptyClosed
-  const partly = result.failure !== null
+  const partly = result.failure !== null || result.skipped > 0
   // One transaction links to itself; several are easiest to see together on the wallet's page.
   const proof =
     result.signatures.length === 1
@@ -50,9 +49,15 @@ export function WalletCleanupDone({
           {cleanupDoneText(result.burned, result.emptyClosed)}
         </AppText>
         <AppText style={styles.centred} variant="rowTitle">
-          {solBackDoneText(closed)}
+          {solBackDoneText(result.solBack, result.solBackExact)}
         </AppText>
-        {partly ? (
+        {/* What the chain refused is named here, never silently left out. */}
+        {result.skipped > 0 ? (
+          <AppText color={color.muted} style={styles.centred} variant="caption">
+            {cleanupSkippedText(result.skipped)}
+          </AppText>
+        ) : null}
+        {result.failure !== null ? (
           <AppText color={color.high} style={styles.centred} variant="caption">
             {failureText(result.failure)}
           </AppText>

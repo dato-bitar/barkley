@@ -2,7 +2,7 @@
 // Each one is a single row with one button, and each one only appears when there is something to do.
 import { StyleSheet, View } from 'react-native'
 
-import { solBackText } from '@/features/barkley/util/wallet-view'
+import { cleanupChoreText } from '@/features/barkley/util/wallet-view'
 import { AppText, Button, Icon } from '@/features/ui'
 import type { IconName } from '@/features/ui/generated/icons'
 import { color, radius, space } from '@/features/ui/theme'
@@ -72,8 +72,18 @@ export function RevokeChore({ count, onPress }: { count: number; onPress: () => 
   )
 }
 
-/** Unwanted airdrops. Grey, not a warning colour: junk is a chore, not a danger. */
-export function CleanupChore({ count, onPress }: { count: number; onPress: () => void }) {
+/** Unwanted airdrops and leftover accounts. Grey, not a warning colour: junk is a chore, not a danger. */
+export function CleanupChore({
+  empty,
+  junkCount,
+  onPress,
+}: {
+  /** The empty accounts that can be closed, with the rent the server priced for them. */
+  empty: { count: number; exact: boolean; solBack: number }
+  junkCount: number
+  onPress: () => void
+}) {
+  const { note, title } = cleanupChoreText(junkCount, empty)
   return (
     <ChoreRow
       background={color.surface}
@@ -81,8 +91,8 @@ export function CleanupChore({ count, onPress }: { count: number; onPress: () =>
       height={CHORE_HEIGHT}
       icon="broom"
       iconTint={color.ink}
-      note={`Get ${solBackText(count)} SOL back`}
-      title={`${count} junk ${count === 1 ? 'token' : 'tokens'}`}
+      note={note}
+      title={title}
     />
   )
 }

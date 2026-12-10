@@ -1,17 +1,15 @@
 // What the Wallet page shows: which tokens hold money, which are airdrop junk, and the one card's words.
 // Pure arithmetic and text, so the screen only arranges what these answer.
 import type { BatchItem, RiskLevel } from '@/features/barkley/data-access/barkley-api'
+import { RENT_PER_TOKEN_ACCOUNT_SOL } from '@/features/barkley/data-access/cleanup-plan'
 import type { Holding, TokenApproval } from '@/features/barkley/data-access/holdings'
 import { formatUsdCompact, shortAddress } from '@/features/barkley/ui/risk-style'
 import { firstSentence } from '@/features/barkley/util/radar-text'
 import type { WalletVerdict } from '@/features/barkley/util/wallet-summary'
 import { VERDICT } from '@/features/ui/theme'
 
-/**
- * Rent a plain SPL token account holds (165 bytes). Closing one pays it back, which is the reason
- * to clean up at all. Token-2022 accounts with extensions hold a little more; this stays the estimate.
- */
-export const RENT_PER_TOKEN_ACCOUNT_SOL = 0.00203928
+// The rent of a token account lives with the plan that closes them; the texts here only spell it out.
+export { RENT_PER_TOKEN_ACCOUNT_SOL }
 
 /** Below this much money a token is not worth a verdict on the card; it is a chore for Clean up. */
 const JUNK_UNDER_USD = 1
@@ -121,14 +119,19 @@ export function cardLines(level: RiskLevel, count: number, total: number): { big
   return { big: `All ${total}`, small: total === 1 ? 'token looks fine' : 'tokens look fine' }
 }
 
-/** What closing this many token accounts pays back, in SOL. */
+/** What closing this many token accounts pays back, when nobody priced them for us. */
 export function junkSolBack(count: number): number {
   return Math.max(0, count) * RENT_PER_TOKEN_ACCOUNT_SOL
 }
 
-/** "~0.016" — an estimate, so it wears a tilde wherever it is shown. */
-export function solBackText(count: number): string {
-  return `~${junkSolBack(count).toFixed(3)}`
+/** "0.018" — SOL, always three decimals. */
+export function solText(sol: number): string {
+  return Math.max(0, sol).toFixed(3)
+}
+
+/** "0.018" when the server priced every account, "~0.016" while any of them is only estimated. */
+export function solBackText(solBack: number, exact: boolean): string {
+  return exact ? solText(solBack) : `~${solText(solBack)}`
 }
 
 /** "13 tokens" / "1 token". */
@@ -163,7 +166,8 @@ export function tokenReasonText(item: BatchItem): string {
 
 /** "Up to 1,000,000 by 7xKX…9fQa" — what a delegate may take, and who it is. */
 export function delegateText(approval: TokenApproval): string {
-  const much = approval.unlimited || approval.amount === null ? 'all of it' : tokenAmountText(approval.amount)
+  const much =
+    approval.unlimited || approval.approvedAmount === null ? 'all of it' : tokenAmountText(approval.approvedAmount)
   return `Up to ${much} by ${shortAddress(approval.delegate)}`
 }
 
@@ -175,19 +179,52 @@ export function junkNote(token: WalletToken): string {
 
 const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`
 
-/** What is about to happen, before anything is signed: "Burn 2 tokens. Close 14 accounts. You get ~0.029 SOL back." */
-export function cleanupPlanText(burn: number, emptyClose: number, skipped = 0): string {
+/** What the clean-up adds up to, as the plan worked it out. */
+export interface CleanupSummary {
+  burn: number
+  emptyClose: number
+  /** SOL the closed accounts pay back. */
+  solBack: number
+  /** True when the server priced every one of them; then the figure is exact and wears no tilde. */
+  exact: boolean
+  /** Accounts that cannot be cleaned up from here. */
+  skipped?: number
+}
+
+/** "2 approvals could not be taken back right now." — what the simulation refused, said plainly. */
+export function revokeSkippedText(skipped: number): string {
+  return `${plural(skipped, 'approval')} could not be taken back right now.`
+}
+
+/** "N accounts cannot be cleaned up here and stay." */
+export function cleanupSkippedText(skipped: number): string {
+  return `${plural(skipped, 'account')} cannot be cleaned up here and ${skipped === 1 ? 'stays' : 'stay'}.`
+}
+
+/** What is about to happen, before anything is signed: "Burn 2 tokens. Close 14 accounts. You get 0.029 SOL back." */
+export function cleanupPlanText({ burn, emptyClose, exact, skipped = 0, solBack }: CleanupSummary): string {
   const closed = burn + emptyClose
   return [
     burn > 0 ? `Burn ${plural(burn, 'token')}.` : null,
     closed > 0 ? `Close ${plural(closed, 'account')}.` : null,
-    `You get ${solBackText(closed)} SOL back.`,
-    skipped > 0
-      ? `${plural(skipped, 'account')} cannot be cleaned up here and ${skipped === 1 ? 'stays' : 'stay'}.`
-      : null,
+    `You get ${solBackText(solBack, exact)} SOL back.`,
+    skipped > 0 ? cleanupSkippedText(skipped) : null,
   ]
     .filter((part) => part !== null)
     .join(' ')
+}
+
+/**
+ * The Clean up chore's two lines: what is lying around, and what sweeping it out pays back. The empty
+ * accounts carry the server's exact rent; a junk account is still full, so its rent is the estimate.
+ */
+export function cleanupChoreText(
+  junkCount: number,
+  empty: { count: number; exact: boolean; solBack: number },
+): { note: string; title: string } {
+  const title = junkCount > 0 ? plural(junkCount, 'junk token') : plural(empty.count, 'empty account')
+  const solBack = empty.solBack + junkSolBack(junkCount)
+  return { note: `Get ${solBackText(solBack, empty.exact && junkCount === 0)} SOL back`, title }
 }
 
 /** "Burn 1,000,000 TRT" — one line per token on the review step, with the exact amount that goes. */
@@ -195,9 +232,12 @@ export function burnLineText(symbol: string, amount: number): string {
   return `Burn ${tokenAmountText(amount)} ${symbol}`
 }
 
-/** "About 0.027 SOL came back." — the rent of the closed accounts, an estimate, so never "you got". */
-export function solBackDoneText(closed: number): string {
-  return `About ${junkSolBack(closed).toFixed(3)} SOL came back.`
+/**
+ * "0.027 SOL came back." — the rent the closed accounts paid back. The server prices every empty
+ * account, so the number is exact; only a burned account is estimated, and then it says "About".
+ */
+export function solBackDoneText(solBack: number, exact: boolean): string {
+  return exact ? `${solText(solBack)} SOL came back.` : `About ${solText(solBack)} SOL came back.`
 }
 
 /** "3 tokens could not be checked. Pull down to try again." */

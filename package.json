@@ -30,6 +30,7 @@
     "wallet-ui"
   ],
   "main": "./index.js",
+  "license": "AGPL-3.0-only",
   "version": "0.0.0",
   "dependencies": {
     "@expo-google-fonts/atkinson-hyperlegible-mono": "^0.4.1",

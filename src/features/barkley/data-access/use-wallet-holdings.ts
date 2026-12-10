@@ -9,10 +9,10 @@ export const MAX_HOLDINGS = 20
 
 // The shapes live in `holdings.ts`; re-exported here because every screen already imports from this hook.
 export type {
+  EmptyAccount,
   Holding,
   HoldingsView,
   SolBalance,
-  TokenAccountRef,
   TokenApproval,
 } from '@/features/barkley/data-access/holdings'
 
@@ -23,14 +23,16 @@ async function fetchHoldings(owner: Address): Promise<HoldingsView> {
 }
 
 /**
- * Token balances, the SOL balance and open approvals (mainnet, because CoinGecko market data only exists
- * there), through the proxy: the public Solana RPC throttles hard and refuses browsers (API-REQUESTS K).
+ * Token balances, the SOL balance, open approvals and the empty accounts (mainnet, because CoinGecko
+ * market data only exists there), through the proxy: the public Solana RPC refuses this query outright
+ * (API.md, request K2). The server caches a wallet for 20 s, and after a revoke the page must see the
+ * change, so nothing older than that is reused.
  */
 export function useWalletHoldings(owner: Address | null) {
   return useQuery({
     enabled: !!owner,
     queryFn: () => fetchHoldings(owner as Address),
     queryKey: ['barkley', 'holdings', owner],
-    staleTime: 60_000,
+    staleTime: 20_000,
   })
 }

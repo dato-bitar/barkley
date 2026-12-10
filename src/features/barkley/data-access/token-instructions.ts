@@ -73,12 +73,20 @@ export function closeAccountInstruction({ account, owner, programId }: AccountRe
   }
 }
 
-/** Splits the work into transactions the wallet can sign, in the order it was given. */
-export function chunkInstructions(
-  instructions: readonly Instruction[],
+/**
+ * Splits the work into transactions the wallet can sign, in the order it was given. A step is never
+ * broken apart: a burn and the close of the same account belong in one transaction or in none.
+ */
+export function chunkSteps<T extends { instructions: readonly Instruction[] }>(
+  steps: readonly T[],
   size = INSTRUCTIONS_PER_TRANSACTION,
-): Instruction[][] {
-  const chunks: Instruction[][] = []
-  for (let at = 0; at < instructions.length; at += size) chunks.push(instructions.slice(at, at + size))
-  return chunks
+): T[][] {
+  const groups: T[][] = []
+  for (const step of steps) {
+    const last = groups.at(-1)
+    const used = last?.reduce((sum, item) => sum + item.instructions.length, 0) ?? 0
+    if (last && used + step.instructions.length <= size) last.push(step)
+    else groups.push([step])
+  }
+  return groups
 }

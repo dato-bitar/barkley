@@ -35,6 +35,17 @@ export function walletConnectErrorText(error: unknown): string {
 }
 
 /**
+ * The wallet holds so many token accounts that the server will not list them (API.md: 422, around
+ * 2,000 accounts, almost always a trading bot). It will not get smaller, so the screen says what is
+ * the matter and offers no "Try again".
+ */
+export function isWalletTooBig(error: unknown): boolean {
+  return !!error && typeof error === 'object' && 'status' in error && (error as { status: unknown }).status === 422
+}
+
+export const WALLET_TOO_BIG_TEXT = 'This wallet holds too many tokens to list here.'
+
+/**
  * The wallet authorized us but never answered the sign-in request: an older wallet without
  * Sign in with Solana. Then connecting plainly is the right fallback, not an error screen.
  */
