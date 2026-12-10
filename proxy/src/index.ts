@@ -51,7 +51,8 @@ const radarCache = new Map<string, RadarCacheEntry>()
 const authorityCache: NonNullable<ReaderOptions['cache']> = new Map()
 const rpcOutage = { until: 0 }
 const holdingsCache: NonNullable<HoldingsOptions['cache']> = new Map()
-// Three RPC calls (Token, Token-2022, SOL balance). Charged to the shared quota too, which keeps the RPC plan safe.
+// Three RPC calls (Token, Token-2022, SOL balance) plus the SOL price, which CoinGecko serves from a 5-minute cache.
+// Charged to the shared quota too, which keeps the RPC plan safe.
 const HOLDINGS_COST = 3
 const coingeckoBackoff = { until: 0 }
 
@@ -155,6 +156,7 @@ export default {
         fetch: (input, init) => fetch(input, init),
         rpcUrl: env.SOLANA_RPC_URL || DEFAULT_SOLANA_RPC,
         cache: holdingsCache,
+        solPriceUsd: () => client.solPriceUsd(),
       })
       return handleHoldings(read, owner)
     }

@@ -5,6 +5,16 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 
 ---
 
+## 14. Wallet-Seite: K2 ist live
+- Status: offen (Frontend)
+- Alle Felder aus K2 kommen jetzt mit `GET /v1/holdings` (siehe API.md). Damit kann die App den direkten
+  `getTokenAccountsByOwner`-Aufruf für Revoke/Clean up streichen.
+- **Revoke:** direkt `approvals[]` nehmen — jedes Konto mit Freigabe einzeln, mit `tokenAccount` **und
+  `programId`** (`items[].account` beschreibt nur das größte Konto eines Tokens).
+- **Clean up:** nur `closable: true` anbieten; Betrag „bekommst du zurück“ = `emptyAccountsRentSol`. Vor dem Signieren
+  simulieren (Token-2022-Sonderfälle). Eingefrorene leere Konten sind schließbar (geprüft im Programm-Quellcode).
+- **Gesamtwert:** SOL zählt mit `sol.amount × sol.priceUsd`; ist eins davon `null`, SOL weglassen wie bisher.
+
 ## 13. Wallet-Bestände über den Proxy (dein Request K) — bereit
 - Status: offen (Frontend)
 - `GET /v1/holdings?owner=<address>` → `{ owner, items: [{ mint, amount }], truncated }`. Typen: `Holding`,

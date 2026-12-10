@@ -81,6 +81,8 @@ export interface CoinGeckoClient {
   poolTrades(pool: string, mint: string): Promise<Trade[]>
   topHolders(mint: string): Promise<Holder[]>
   holdersHistory(mint: string): Promise<HolderCountPoint[]>
+  /** SOL in USD, cached for 5 minutes; null when CoinGecko has no usable price. */
+  solPriceUsd(): Promise<number | null>
 }
 
 export interface Holder {
@@ -247,6 +249,12 @@ export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
   }
 
   return {
+    async solPriceUsd() {
+      const doc = await get<{ solana?: { usd?: unknown } }>('/simple/price?ids=solana&vs_currencies=usd', 300)
+      const price = doc.solana?.usd
+      return typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null
+    },
+
     async tokenInfo(mint) {
       const doc = await get<JsonApiDocument<JsonApiResource<TokenInfoAttributes>>>(
         `/onchain/networks/solana/tokens/${mint}/info`,

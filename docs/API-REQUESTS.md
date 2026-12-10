@@ -126,7 +126,10 @@ Vorlage:
 
 ## K2. Wallet-Bestände: SOL-Preis, Token-Konten und leere Konten
 
-- Status: offen (Wunsch vom 10.12.) — baut auf K auf. `solBalance` und `approvals` liefert der Proxy schon;
+- Status: ✅ erledigt (10.12.) — alle Felder live, siehe API.md `GET /v1/holdings`. Zusätzlich: `accounts` (Anzahl
+  Konten pro Token), `closable` + `rentSol` pro leerem Konto und `emptyAccountsRentSol` (SOL, das „Clean up“
+  zurückgibt). `rawAmount` ist der Betrag des beschriebenen (größten) Kontos, nicht die Summe.
+- Ursprünglicher Wunsch: baut auf K auf. `solBalance` und `approvals` liefert der Proxy schon;
   die App liest beides bereits (`holdings-parse.ts`). Es fehlen der SOL-Preis, die Konto-Details und die leeren Konten.
 - Für welche Seite / welchen Zweck: neue Wallet-Seite. Drei Dinge gehen ohne diese Felder nicht:
   1. **Gesamtwert** oben auf der Seite soll das SOL-Guthaben mitzählen. Ohne Preis lässt die App SOL weg

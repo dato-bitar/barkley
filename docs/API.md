@@ -129,15 +129,32 @@ Explorer-Link: `https://solscan.io/tx/<txHash>`.
 Token-Bestände, SOL-Guthaben und offene Freigaben einer Wallet über die private Solana-RPC des Servers (Token +
 Token-2022). Ersetzt den direkten RPC-Aufruf im Handy (Request K).
 ```jsonc
-{ "owner": "…", "solBalance": 1.25,
-  "items": [{ "mint": "EPjF…Dt1v", "amount": 12.5 }],
-  "approvals": [{ "mint": "EPjF…Dt1v", "tokenAccount": "7UX2…oDUi", "delegate": "9WzD…AWWM",
+{ "owner": "…", "sol": { "amount": 1.25, "priceUsd": 187.5 }, "solBalance": 1.25,
+  "items": [{ "mint": "EPjF…Dt1v", "amount": 12.5, "accounts": 1, "account": "7UX2…oDUi",
+              "programId": "Tokenkeg…5DA", "rawAmount": "12500000", "decimals": 6,
+              "delegate": null, "delegatedAmount": 0, "unlimited": false }],
+  "approvals": [{ "mint": "EPjF…Dt1v", "tokenAccount": "7UX2…oDUi", "programId": "Tokenkeg…5DA",
+                  "delegate": "9WzD…AWWM",
                   "approvedAmount": 1000, "unlimited": false, "balance": 5, "frozen": false }],
-  "approvalsTruncated": false, "truncated": false }
+  "approvalsTruncated": false,
+  "emptyAccounts": [{ "account": "9xQe…", "programId": "Tokenz…uEb", "mint": "…", "rentSol": 0.00207408, "closable": true }],
+  "emptyAccountsTruncated": false, "emptyAccountsRentSol": 0.00411336,
+  "truncated": false }
 ```
 - `amount` ist schon durch `decimals` geteilt; mehrere Konten desselben Tokens sind addiert; leere Konten fehlen.
 - Sortiert nach Menge absteigend, höchstens **100** Einträge; `truncated: true`, wenn die Wallet mehr hat.
-- `solBalance` in SOL (nicht Lamports); `null`, wenn nur dieser Wert gerade nicht lesbar war (Tokens kommen trotzdem).
+- `sol.amount` in SOL (nicht Lamports), `sol.priceUsd` von CoinGecko (5 Min. gecacht); jedes einzeln `null`, wenn
+  gerade nicht lesbar (Tokens kommen trotzdem). `solBalance` = `sol.amount`, bleibt für ältere App-Versionen.
+- Pro Token in `items`: `amount` = Summe über alle Konten dieses Tokens; `accounts` = Anzahl der Konten. **Die
+  Konto-Felder (`account`, `programId`, `rawAmount`, `decimals`, `delegate`, `delegatedAmount`, `unlimited`)
+  beschreiben das Konto mit dem größten Guthaben** — `rawAmount` ist also dessen Betrag in Basis-Einheiten (als Text,
+  u64 passt nicht in eine JS-Zahl), nicht die Summe. Alle Konten stehen zusätzlich in `approvals` / `emptyAccounts`.
+- `emptyAccounts`: Token-Konten mit Guthaben 0 fürs Aufräumen, schließbare und die mit am meisten SOL zuerst, max. 100
+  (`emptyAccountsTruncated`). `rentSol` = SOL zurück beim Schließen. `closable: false` = jetzt nicht schließbar
+  (fremde Close-Authority, einbehaltene Token-2022-Gebühren oder vertrauliche Token-2022-Guthaben — geprüft gegen den
+  Quellcode der Token-Programme; „eingefroren“ blockiert das Schließen NICHT). Die App sollte die Transaktion vor dem
+  Signieren trotzdem simulieren. `emptyAccountsRentSol` = Summe aller
+  schließbaren, auch über die 100 hinaus.
 - `approvals`: offene Freigaben (SPL „approve“) **pro Token-Konto**, Konten mit Guthaben zuerst, max. 100
   (`approvalsTruncated`). **Sofort gefährdet ist `balance`**, später eingehende Tokens bis `approvedAmount`.
   `unlimited: true` = „unbegrenzt“ anzeigen, nicht die Riesenzahl. `frozen`: vom Herausgeber eingefroren, gilt
@@ -232,6 +249,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | **Request K2:** Holdings mit `sol { amount, priceUsd }`, Konto-Details pro Token (`account`, `programId`, `rawAmount`, `decimals`, `delegate`, `delegatedAmount`, `unlimited`, `accounts`) und `emptyAccounts` + `emptyAccountsRentSol` fürs Aufräumen. |
 | 10.12.2026 | Holdings um `solBalance` und `approvals` (Freigaben pro Token-Konto) erweitert; kostet 3 Einheiten. |
 | 10.12.2026 | **Request K:** `GET /v1/holdings?owner=` — Wallet-Bestände über die private RPC (Helius). Live gegen die offizielle Solana-RPC verglichen: identisch. |
 | 10.12.2026 | Review der Kalibrierung: Rug-Alarm erst, wenn die nächste Prüfung ihn bestätigt (`rugSuspect`; neue Pools werden manchmal Minuten später gelistet — kein Fehlalarm bei Umzug). Rug-Alarm auch dann, wenn der leergeräumte Pool nicht mehr Haupt-Pool ist (neues Snapshot-Feld `poolsLiquidityUsd`, opak, alte Snapshots gehen weiter); kein Alarm, wenn das Geld nur in einen neuen Pool umzieht. Haupt-Pool: gehandelte Pools zuerst. App: keine Änderung nötig. |

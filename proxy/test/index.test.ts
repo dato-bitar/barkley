@@ -166,8 +166,14 @@ describe('worker routing', () => {
       body: { data: { owner: wallet, items: [], approvals: [], approvalsTruncated: false, truncated: false } },
     })
     expect(result.body?.data).toHaveProperty('solBalance')
+    // CoinGecko has no SOL price in this stub: the wallet still loads, only the price is empty.
+    expect(result.body?.data).toMatchObject({ sol: { priceUsd: null }, emptyAccounts: [] })
     expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(3)
-    expect(fetchStub.mock.calls.every(([url]) => String(url) === 'https://rpc.test')).toBe(true)
+    // Only the private RPC, plus the SOL price from CoinGecko (K2).
+    const urls = fetchStub.mock.calls.map(([url]) => String(url))
+    const isPrice = (url: string) => url.startsWith('https://api.coingecko.com/api/v3/simple/price?ids=solana')
+    expect(urls.every((url) => url === 'https://rpc.test' || isPrice(url))).toBe(true)
+    expect(urls.filter(isPrice)).toHaveLength(1)
     fetchStub.mockClear()
     expect((await call('/v1/holdings?owner=nope', undefined, e)).status).toBe(400)
     expect(fetchStub).not.toHaveBeenCalled()

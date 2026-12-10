@@ -1,20 +1,20 @@
-// Wallet token balances, SOL balance and token approvals (request K). The app used to ask the public Solana RPC itself, which rate-limits hard and
-// refuses browser origins; through the proxy it uses our private RPC instead. The owner address is never logged.
+// The wallet page's data (requests K, K2): token balances, SOL balance and price, approvals and empty accounts. The
+// app used to ask the public Solana RPC itself, which rate-limits hard and refuses browser origins; through the proxy
+// it uses our private RPC instead. The owner address is never logged.
 import { fail, isSolanaAddress, ok } from '../http'
 import { readJsonCapped } from '../limits'
-import type { TokenApproval, WalletHoldings } from '../risk/types'
+import type { WalletHoldings } from '../risk/types'
+import { approvalsOf, emptyAccountsOf, holdingsOf, readTokenAccount, type TokenAccount } from './token-accounts'
 
-export type { Holding, TokenApproval, WalletHoldings } from '../risk/types'
+export type { EmptyTokenAccount, Holding, TokenApproval, WalletHoldings } from '../risk/types'
 
 const TOKEN_PROGRAMS = [
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', // SPL Token
   'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', // Token-2022
 ] as const
-const MAX_ITEMS = 100
 const LAMPORTS_PER_SOL = 1_000_000_000
-// u64::MAX base units: what wallets write for "approve unlimited".
-const U64_MAX = '18446744073709551615'
 const RPC_TIMEOUT_MS = 8_000
+const PRICE_TIMEOUT_MS = 2_000
 // Short: after the user revokes an approval, the warning should disappear on the next open.
 const CACHE_TTL_MS = 20_000
 const CACHE_MAX = 200
@@ -33,23 +33,10 @@ export interface HoldingsOptions {
   rpcUrl: string
   cache?: Map<string, { expiresAt: number; value: WalletHoldings }>
   maxBytes?: number
-}
-
-interface ParsedTokenAccount {
-  pubkey?: unknown
-  account?: {
-    data?: {
-      parsed?: {
-        info?: {
-          mint?: unknown
-          tokenAmount?: { uiAmountString?: unknown }
-          delegate?: unknown
-          delegatedAmount?: { uiAmountString?: unknown; amount?: unknown }
-          state?: unknown
-        }
-      }
-    }
-  } | null
+  /** SOL in USD from CoinGecko (cached there for 5 minutes). */
+  solPriceUsd?: () => Promise<number | null>
+  /** How long the page waits for the price (default 2 s). */
+  priceTimeoutMs?: number
 }
 
 /** `result.value` of one RPC call; null when it failed (one retry for rate limits, server errors and timeouts). */
@@ -106,50 +93,22 @@ async function solBalanceOf(options: HoldingsOptions, owner: string): Promise<nu
   return typeof lamports === 'number' && Number.isFinite(lamports) && lamports >= 0 ? lamports / LAMPORTS_PER_SOL : null
 }
 
-const positive = (value: unknown): number | null => {
-  const amount = Number(value)
-  return Number.isFinite(amount) && amount > 0 ? amount : null
-}
-
-function addAccount(totals: Map<string, number>, entry: unknown): void {
-  const info = (entry as ParsedTokenAccount | null)?.account?.data?.parsed?.info
-  const mint = info?.mint
-  const amount = positive(info?.tokenAmount?.uiAmountString)
-  if (!isSolanaAddress(mint) || amount === null) return
-  totals.set(mint, (totals.get(mint) ?? 0) + amount)
-}
-
-/**
- * Someone else may spend from this token account (an "approval", e.g. left behind by a drainer site). Listed per
- * account and also for empty accounts: the delegate can take whatever arrives later, up to the approved amount.
- * `balance` is what is at stake right now; the approved amount alone overstates it (approved 1,000, balance 5).
- */
-function approvalOf(entry: unknown): TokenApproval | null {
-  const { pubkey, account } = (entry as ParsedTokenAccount | null) ?? {}
-  const info = account?.data?.parsed?.info
-  const approvedAmount = positive(info?.delegatedAmount?.uiAmountString)
-  const mint = info?.mint
-  const delegate = info?.delegate
-  if (!isSolanaAddress(pubkey) || !isSolanaAddress(mint) || !isSolanaAddress(delegate) || approvedAmount === null) {
+/** CoinGecko's SOL price; a failure only leaves the price empty, the wallet still loads. */
+async function solPriceOf(options: HoldingsOptions): Promise<number | null> {
+  if (!options.solPriceUsd) return null
+  // A slow CoinGecko must not hold up the wallet page: after a short wait, show it without the price.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), options.priceTimeoutMs ?? PRICE_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([options.solPriceUsd(), timeout])
+  } catch (error: unknown) {
+    console.error('sol price failed', error instanceof Error ? error.name : 'unknown')
     return null
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
   }
-  return {
-    mint,
-    tokenAccount: pubkey,
-    delegate,
-    approvedAmount,
-    unlimited: info?.delegatedAmount?.amount === U64_MAX,
-    balance: positive(info?.tokenAmount?.uiAmountString) ?? 0,
-    // A frozen account cannot move tokens until its issuer thaws it — then the approval applies again.
-    frozen: info?.state === 'frozen',
-  }
-}
-
-/** Money at stake now first, then unlimited approvals, then the largest approved amount. */
-function byRisk(a: TokenApproval, b: TokenApproval): number {
-  const funded = Number(b.balance > 0) - Number(a.balance > 0)
-  const unlimited = Number(b.unlimited) - Number(a.unlimited)
-  return funded || unlimited || b.approvedAmount - a.approvedAmount || a.tokenAccount.localeCompare(b.tokenAccount)
 }
 
 function remember(options: HoldingsOptions, owner: string, value: WalletHoldings): void {
@@ -165,31 +124,33 @@ export function createHoldingsReader(options: HoldingsOptions): HoldingsReader {
     const cached = options.cache?.get(owner)
     if (cached && cached.expiresAt > Date.now()) return cached.value
     // Token lists first, so a test RPC sees the calls in a fixed order: Token, Token-2022, SOL balance.
-    const [token, token2022, solBalance] = await Promise.all([
+    const [token, token2022, solBalance, priceUsd] = await Promise.all([
       accountsOf(options, owner, TOKEN_PROGRAMS[0]),
       accountsOf(options, owner, TOKEN_PROGRAMS[1]),
-      // A missing SOL balance is shown as unknown; a missing token list would make the whole answer wrong.
+      // A missing SOL balance or price is shown as unknown; a missing token list would make the whole answer wrong.
       solBalanceOf(options, owner),
+      solPriceOf(options),
     ])
     if (token === TOO_BIG || token2022 === TOO_BIG) return TOO_BIG
     if (!token || !token2022) return null
-    const accounts = [...token, ...token2022]
-    const totals = new Map<string, number>()
-    for (const entry of accounts) addAccount(totals, entry)
-    const sorted = [...totals.entries()]
-      .map(([mint, amount]) => ({ mint, amount }))
-      .sort((a, b) => b.amount - a.amount || a.mint.localeCompare(b.mint))
-    const approvals = accounts
-      .map(approvalOf)
-      .filter((a): a is TokenApproval => a !== null)
-      .sort(byRisk)
+    const accounts = [
+      ...token.map((entry) => readTokenAccount(entry, TOKEN_PROGRAMS[0], owner)),
+      ...token2022.map((entry) => readTokenAccount(entry, TOKEN_PROGRAMS[1], owner)),
+    ].filter((a): a is TokenAccount => a !== null)
+    const { items, truncated } = holdingsOf(accounts)
+    const approvals = approvalsOf(accounts)
+    const empty = emptyAccountsOf(accounts)
     const value: WalletHoldings = {
       owner,
+      sol: { amount: solBalance, priceUsd },
       solBalance,
-      items: sorted.slice(0, MAX_ITEMS),
-      approvals: approvals.slice(0, MAX_ITEMS),
-      approvalsTruncated: approvals.length > MAX_ITEMS,
-      truncated: sorted.length > MAX_ITEMS,
+      items,
+      truncated,
+      approvals: approvals.approvals,
+      approvalsTruncated: approvals.truncated,
+      emptyAccounts: empty.emptyAccounts,
+      emptyAccountsTruncated: empty.truncated,
+      emptyAccountsRentSol: empty.rentSol,
     }
     remember(options, owner, value)
     return value

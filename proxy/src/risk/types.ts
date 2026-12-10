@@ -142,8 +142,33 @@ export interface RiskReport {
 /** GET /v1/holdings — token balances of a wallet (request K). */
 export interface Holding {
   mint: string
-  /** Human-readable balance (already divided by decimals). */
+  /** Human-readable balance over all accounts of this token (already divided by decimals). */
   amount: number
+  /** How many token accounts hold this token; the fields below describe the one holding the most. */
+  accounts: number
+  /** Token account address (needed to revoke or close). */
+  account: string
+  /** SPL Token or Token-2022: the program a transaction for this account must use. */
+  programId: string
+  /** That account's exact base units as text (u64 does not fit a JavaScript number). */
+  rawAmount: string
+  decimals: number
+  /** Who may spend from that account, or null. */
+  delegate: string | null
+  /** Approved amount (divided by decimals), 0 without a delegate. Meaningless when `unlimited`. */
+  delegatedAmount: number
+  unlimited: boolean
+}
+
+/** A token account with no tokens left: closing it returns its rent in SOL ("clean up"). */
+export interface EmptyTokenAccount {
+  account: string
+  programId: string
+  mint: string
+  /** SOL the owner gets back when closing it. */
+  rentSol: number
+  /** False when the owner cannot close it now: frozen, foreign close authority or withheld Token-2022 fees. */
+  closable: boolean
 }
 
 /**
@@ -154,6 +179,8 @@ export interface Holding {
 export interface TokenApproval {
   mint: string
   tokenAccount: string
+  /** SPL Token or Token-2022: the program the revoke transaction must use. */
+  programId: string
   /** The address allowed to spend. */
   delegate: string
   /** Approved amount, already divided by decimals. Meaningless when `unlimited`. */
@@ -168,7 +195,9 @@ export interface TokenApproval {
 
 export interface WalletHoldings {
   owner: string
-  /** In SOL (not lamports); null when the balance could not be read this time. */
+  /** SOL balance (not lamports) and its USD price from CoinGecko; each null when it could not be read this time. */
+  sol: { amount: number | null; priceUsd: number | null }
+  /** Same as `sol.amount`; kept for app versions that read it. */
   solBalance: number | null
   /** Largest amount first, empty accounts left out, one entry per token. */
   items: Holding[]
@@ -176,6 +205,11 @@ export interface WalletHoldings {
   approvals: TokenApproval[]
   /** True when there were more than 100 approvals and the list was cut. */
   approvalsTruncated: boolean
+  /** Empty token accounts, closable ones and the most SOL back first (max. 100). */
+  emptyAccounts: EmptyTokenAccount[]
+  emptyAccountsTruncated: boolean
+  /** SOL that closing every closable empty account returns (all of them, also beyond the 100 listed). */
+  emptyAccountsRentSol: number
   /** True when the wallet holds more than 100 tokens and the list was cut. */
   truncated: boolean
 }
