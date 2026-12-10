@@ -90,7 +90,7 @@ function CheckEntry({ check }: { check: Check }) {
 
 export function HowScreen() {
   return (
-    <ProfilePage caption="The 11 checks behind every verdict" title="How Barkley checks">
+    <ProfilePage title="How Barkley checks">
       <View style={{ gap: space.md }}>
         <AppText variant="body">
           Every verdict comes from public onchain data that CoinGecko collects through GeckoTerminal. Barkley runs the

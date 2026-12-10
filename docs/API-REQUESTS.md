@@ -101,3 +101,13 @@ Vorlage:
   nur $14.244 Liquidität, Kurs −41,9 % in 24 h (alle vier `warn`). Wenige Stunden zuvor war derselbe Token `high` (−85,9 %).
 - Frage: Sollen mehrere Warnungen zusammen (z. B. ≥ 3 `warn`, oder Alter < 72 h + nicht gelistet) höchstens `medium` ergeben?
   Ein „Low risk“ mit Barkleys „Woof. Nothing smells off.“ auf so einem Token widerspricht dem Versprechen der App.
+
+## K. Wallet-Bestände über den Proxy (statt öffentlicher Solana-RPC im Handy)
+- Status: offen (Frontend, 10.12.)
+- Heute holt die App die Token-Bestände einer Wallet selbst mit `getTokenAccountsByOwner` (Token + Token-2022, jsonParsed)
+  bei `https://api.mainnet-beta.solana.com`. Die öffentliche RPC drosselt stark und lehnt Anfragen mit Browser-`Origin` ab (403,
+  geprüft 10.12.). Auf dem Handy geht es heute, aber bei der Vorführung ist eine 429 ein Absturz der Wallet-Seite.
+- Wunsch: `GET /v1/holdings?owner=<address>` über die private RPC des Proxys. Antwort: `{ owner, items: [{ mint, amount }] }`,
+  `amount` schon durch `decimals` geteilt, leere Konten weggelassen, nach Menge absteigend, höchstens 100 Einträge, `truncated: boolean`.
+  Fehler wie die anderen Endpunkte (400 bei ungültiger Adresse). Cache 30–60 s reicht.
+- Frontend stellt dann `use-wallet-holdings.ts` auf den Proxy um; die Form `Holding { mint, amount }` bleibt gleich.

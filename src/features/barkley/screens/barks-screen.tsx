@@ -82,9 +82,6 @@ export function BarksScreen({
       >
         <View style={styles.head}>
           <AppText variant="title">Barks</AppText>
-          <AppText color={color.muted} variant="caption">
-            Warnings about your wallet and your favorites
-          </AppText>
         </View>
       </Stage>
       {/* Never two Barkleys on one screen: the empty state already shows him asleep in the circle. */}

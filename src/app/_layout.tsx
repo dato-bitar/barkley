@@ -23,8 +23,6 @@ export default function Layout() {
         <Tabs.Screen name="(check)" options={{ title: 'Check' }} />
         <Tabs.Screen name="wallet" options={{ title: 'Wallet' }} />
         <Tabs.Screen name="barks" options={{ title: 'Barks' }} />
-        {/* Opened from the side drawer as Settings, never as a tab. */}
-        <Tabs.Screen name="profile" options={{ href: null }} />
         {/* Template developer tools stay reachable by URL but are not part of the product. */}
         <Tabs.Screen name="tools" options={{ href: null }} />
       </Tabs>

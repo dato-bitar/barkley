@@ -20,9 +20,9 @@ const SIDE_GAP = 72
 
 const PLACES: readonly { icon: IconName; label: string; to: string }[] = [
   { icon: 'star', label: 'Favorites', to: '/favorites' },
-  { icon: 'gear', label: 'Settings', to: '/profile' },
-  { icon: 'info', label: 'How Barkley checks', to: '/profile/how' },
-  { icon: 'lock', label: 'Privacy', to: '/profile/privacy' },
+  { icon: 'gear', label: 'Settings', to: '/settings' },
+  { icon: 'info', label: 'How Barkley checks', to: '/how' },
+  { icon: 'lock', label: 'Privacy', to: '/privacy' },
 ]
 
 function Item({

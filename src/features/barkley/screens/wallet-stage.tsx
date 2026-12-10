@@ -1,22 +1,13 @@
 // The top of the Wallet tab: the stage wears the colour of the worst verdict in the wallet.
-// Data first (who, how many, how much), Barkley comments in a bubble (FRONTEND-PLAN §10, Balance).
+// The verdict and Barkley's line only: the split by risk is the switch right below (DESIGN-PRINCIPLES 2).
 import type { Address } from '@solana/kit'
 import { View } from 'react-native'
 
 import type { BatchItem } from '@/features/barkley/data-access/barkley-api'
 import type { Holding } from '@/features/barkley/data-access/use-wallet-holdings'
-import { formatUsdCompact, shortAddress } from '@/features/barkley/ui/risk-style'
-import {
-  checkedCount,
-  heldValueUsd,
-  tokenCount,
-  verdictCaption,
-  verdictCounts,
-  verdictHeadline,
-  walletVoice,
-  type WalletVerdict,
-} from '@/features/barkley/util/wallet-summary'
-import { AppText, Chip, GlassButton, Icon, Metrics, SpeechBubble, Stage, verdictLook } from '@/features/ui'
+import { shortAddress } from '@/features/barkley/ui/risk-style'
+import { verdictCounts, verdictHeadline, walletVoice, type WalletVerdict } from '@/features/barkley/util/wallet-summary'
+import { AppText, Chip, GlassButton, Icon, SpeechBubble, Stage, verdictLook } from '@/features/ui'
 import { space } from '@/features/ui/theme'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token'
@@ -60,7 +51,6 @@ export function WalletStage({
   const look = verdictLook(worst)
   const fg = look.ink
   const counts = verdictCounts(items)
-  const held = heldValueUsd(holdings, items)
 
   return (
     <Stage
@@ -82,20 +72,6 @@ export function WalletStage({
             {verdictHeadline(worst, counts)}
           </AppText>
         </View>
-        <AppText color={fg} style={{ opacity: 0.82 }} variant="body">
-          {verdictCaption(worst)}
-        </AppText>
-      </View>
-
-      <View style={{ marginTop: space.lg }}>
-        <Metrics
-          items={[
-            { label: 'Held', value: formatUsdCompact(held) },
-            { label: 'Tokens', value: String(tokenCount(counts)) },
-            { label: 'Checked', value: String(checkedCount(items)) },
-          ]}
-          tint={fg}
-        />
       </View>
 
       <View style={{ marginTop: space.lg, maxWidth: BUBBLE_WIDTH }}>

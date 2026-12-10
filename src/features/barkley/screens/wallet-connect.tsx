@@ -8,7 +8,7 @@ import { useSkrLookup } from '@/features/barkley/screens/wallet-session'
 import { SAMPLE_WALLET } from '@/features/barkley/util/wallet-sample'
 import { skrLookupErrorText } from '@/features/barkley/util/wallet-errors'
 import { parseWalletInput, walletInputHint } from '@/features/barkley/util/wallet-input'
-import { AppText, BarkleyHead, Button, SearchField } from '@/features/ui'
+import { AppText, BarkleyHead, Button, SearchField, Sheet, Stage } from '@/features/ui'
 import { color, size, space } from '@/features/ui/theme'
 
 export interface WalletTargetView {
@@ -101,49 +101,51 @@ export function WalletConnect({
 
   return (
     <ScrollView
-      contentContainerStyle={[
-        styles.page,
-        {
-          paddingBottom: size.dock + space.page + insets.bottom + space.section,
-          paddingTop: insets.top + space.section,
-        },
-      ]}
+      contentContainerStyle={{ paddingBottom: size.dock + space.page + insets.bottom + space.section }}
       keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: color.paper }}
     >
-      <View style={styles.statement}>
-        <BarkleyHead pose="ready" size={size.barkleyCircle} />
-        <AppText style={styles.centered} variant="name">
-          Guard your wallet
+      {/* The same build as every tab root: a title on the stage, the work on the sheet. */}
+      <Stage background={color.surface} bottomPad={space.section + space.lg}>
+        <AppText style={{ marginTop: space.md }} variant="title">
+          Wallet
         </AppText>
-        <AppText color={color.muted} style={styles.centered} variant="body">
-          Connect your wallet and Barkley checks every token in it.
-        </AppText>
-      </View>
+      </Stage>
+      <Sheet>
+        <View style={styles.sheet}>
+          <View style={styles.statement}>
+            <BarkleyHead pose="ready" size={size.barkleyCircle} />
+            <AppText style={styles.centered} variant="name">
+              Guard your wallet
+            </AppText>
+            <AppText color={color.muted} style={styles.centered} variant="body">
+              Connect your wallet and Barkley checks every token in it.
+            </AppText>
+          </View>
 
-      <View style={{ gap: space.md, marginTop: space.group }}>
-        <Button
-          accessibilityHint="Opens your wallet app to prove the wallet is yours. Nothing is paid and nothing moves."
-          label="Connect wallet"
-          loading={connecting}
-          onPress={onConnect}
-        />
-        {error ? (
-          <AppText color={color.muted} style={styles.centered} variant="caption">
-            {error}
-          </AppText>
-        ) : null}
-      </View>
+          <View style={{ gap: space.md }}>
+            <Button
+              accessibilityHint="Opens your wallet app to prove the wallet is yours. Nothing is paid and nothing moves."
+              label="Connect wallet"
+              loading={connecting}
+              onPress={onConnect}
+            />
+            {error ? (
+              <AppText color={color.muted} style={styles.centered} variant="caption">
+                {error}
+              </AppText>
+            ) : null}
+          </View>
 
-      <View style={{ marginTop: space.section }}>
-        <Lookup onView={onView} />
-      </View>
+          <Lookup onView={onView} />
+        </View>
+      </Sheet>
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
   centered: { textAlign: 'center' },
-  page: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.page },
+  sheet: { gap: space.section, paddingHorizontal: space.page, paddingTop: space.section },
   statement: { alignItems: 'center', gap: space.lg },
 })

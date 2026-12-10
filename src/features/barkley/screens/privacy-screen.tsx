@@ -35,7 +35,7 @@ const NOT_STORED: readonly Point[] = [
 
 export function PrivacyScreen() {
   return (
-    <ProfilePage caption="What stays on this phone" title="Privacy">
+    <ProfilePage title="Privacy">
       <View style={styles.group}>
         <AppText variant="body">
           Barkley keeps your history on your phone. The server in the middle only forwards questions to CoinGecko: it

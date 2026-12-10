@@ -51,9 +51,6 @@ export function RadarScreen() {
       >
         <View style={styles.head}>
           <AppText variant="title">Radar</AppText>
-          <AppText color={color.muted} variant="caption">
-            What is launching on Solana right now
-          </AppText>
         </View>
       </Stage>
       <Sheet barkley={radar.isPending ? { pose: 'ready' } : undefined}>
@@ -126,13 +123,16 @@ function RadarContent({ data, open }: { data: Radar; open: (mint: string) => voi
             { color: color.dataLow, key: 'low', value: counts.low },
           ]}
         />
-        <Legend
-          items={[
-            { icon: 'high', iconColor: color.dataHigh, label: 'High', value: String(counts.high) },
-            { icon: 'mid', iconColor: color.dataMid, label: 'Medium', value: String(counts.medium) },
-            { icon: 'low', iconColor: color.dataLow, label: 'Low', value: String(counts.low) },
-          ]}
-        />
+        {/* The legend only earns its place when the tokens split across levels. */}
+        {[counts.high, counts.medium, counts.low].filter((n) => n > 0).length > 1 ? (
+          <Legend
+            items={[
+              { icon: 'high', iconColor: color.dataHigh, label: 'High', value: String(counts.high) },
+              { icon: 'mid', iconColor: color.dataMid, label: 'Medium', value: String(counts.medium) },
+              { icon: 'low', iconColor: color.dataLow, label: 'Low', value: String(counts.low) },
+            ]}
+          />
+        ) : null}
         <AppText color={color.muted} variant="caption">
           {radarUpdatedText(updatedAt)}
         </AppText>

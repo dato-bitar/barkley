@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { setWelcomeSeen } from '@/features/barkley/data-access/local-store'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { AppText, Button, IconCircle, LogoMark, Sheet, Stage } from '@/features/ui'
 import type { IconName } from '@/features/ui/generated/icons'
 import { color, space } from '@/features/ui/theme'
@@ -58,9 +59,7 @@ export function WelcomeScreen() {
             <Button label="Start checking" onPress={() => leave('/')} />
             <Button label="Connect wallet" onPress={() => leave('/wallet')} variant="secondary" />
           </View>
-          <AppText color={color.muted} style={styles.footer} variant="caption">
-            Barkley reads public CoinGecko data. Not financial advice.
-          </AppText>
+          <CoinGeckoCredit />
         </View>
       </Sheet>
     </ScrollView>
@@ -71,7 +70,6 @@ const styles = StyleSheet.create({
   actions: { gap: space.md },
   body: { gap: space.section, paddingHorizontal: space.page, paddingTop: space.section },
   brand: { alignItems: 'center', flexDirection: 'row', gap: space.sm, marginTop: space.md },
-  footer: { textAlign: 'center' },
   head: { marginTop: space.page, maxWidth: 290 },
   list: { gap: space.lg },
   page: { backgroundColor: color.paper },

@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router/stack'
 
-import { color } from '@/features/ui/theme'
+import { color, font } from '@/features/ui/theme'
 
 export default function CheckLayout() {
   // Screens draw their own stage and back button; only the camera keeps a system header.
@@ -12,6 +12,21 @@ export default function CheckLayout() {
       <Stack.Screen name="radar" />
       <Stack.Screen name="favorites" />
       <Stack.Screen name="token/[mint]" />
+      {/* Opened from the side drawer behind the avatar. */}
+      <Stack.Screen name="settings" />
+      <Stack.Screen name="notifications" />
+      <Stack.Screen name="how" />
+      <Stack.Screen name="privacy" />
+      <Stack.Screen
+        name="cluster"
+        options={{
+          headerShown: true,
+          headerStyle: { backgroundColor: color.surface },
+          headerTintColor: color.ink,
+          headerTitleStyle: { color: color.ink, fontFamily: font.display },
+          title: 'Network',
+        }}
+      />
     </Stack>
   )
 }
