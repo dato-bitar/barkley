@@ -83,6 +83,18 @@ describe('buildHeadline (API request H)', () => {
     expect(headline).toBe('The creator can still print more, and 10 wallets own 78%.')
   })
 
+  it('credits the trust score to CoinGecko in plain words, not "trust score is 23/100" (request L)', () => {
+    const low = { ...make('gt_score', 'bad'), value: '23/100' }
+    const liquidity = { ...make('liquidity', 'bad', false), value: '$3,000' }
+    expect(buildHeadline(input([low]))).toBe('CoinGecko rates it only 23 of 100.')
+    expect(buildHeadline(input([liquidity, low]))).toBe(
+      'CoinGecko rates it only 23 of 100, and only $3.0k in its pools.',
+    )
+    expect(buildHeadline(input([{ ...make('gt_score', 'warn'), value: '49/100' }]))).toBe(
+      'CoinGecko rates it 49 of 100.',
+    )
+  })
+
   it('uses compact money values', () => {
     expect(buildHeadline(input([{ ...make('liquidity', 'bad'), value: '$2,725' }]))).toBe('Only $2.7k in its pools.')
   })

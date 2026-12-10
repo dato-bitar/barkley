@@ -680,3 +680,26 @@ describe('score', () => {
     }
   })
 })
+
+describe('signal wording for the "Why" block (request L)', () => {
+  const gt = (score: string) => signal(buildReport(token({ gt_score: Number(score) }), bonkPoolList, NOW), 'gt_score')
+
+  it('says "CoinGecko scores it N of 100" instead of jargon like "GT Score 23/100"', () => {
+    expect(gt('23').detail).toBe('CoinGecko scores it only 23 of 100. Most quality checks fail.')
+    expect(gt('45').detail).toBe('CoinGecko scores it 45 of 100. Some quality checks are weak.')
+    expect(gt('82').detail).toMatch(/^CoinGecko scores it 82 of 100\. /)
+    for (const s of ['23', '45', '82']) expect(gt(s).detail).not.toMatch(/GT Score|\/100/)
+  })
+
+  it('keeps every reason splittable by the app: no abbreviation with a period before a space', () => {
+    // The app shows the text up to the first ". " as the finding and the rest as its meaning.
+    const reports = [
+      buildReport(bonk, bonkPoolList, NOW),
+      buildReport(token({ gt_score: 12, mint_authority: 'yes', gt_verified: false, coingecko_coin_id: null }), [], NOW),
+      buildReport(token({ holders: { count: 30, distribution_percentage: { top_10: '97.5' } } }), bonkPoolList, NOW),
+    ]
+    for (const report of reports) {
+      for (const s of report.signals) expect(s.detail).not.toMatch(/\b(e\.g|i\.e|vs|etc|approx|incl)\.\s/i)
+    }
+  })
+})

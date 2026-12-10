@@ -15,6 +15,8 @@ function compactUsd(value: string | null): string {
 }
 
 const fell = (s: Signal): string => (s.value ?? '').replace(/^[-+]/, '')
+// "23/100" reads like a date; "23 of 100", credited to CoinGecko, so nobody takes it for Barkley's own score (request L).
+const outOf100 = (s: Signal): string => (s.value ?? '').replace('/100', ' of 100')
 
 // Short phrases per signal and status. Values come from the signal itself, so numbers always match the details below.
 const BAD: Record<SignalId, Phrase> = {
@@ -26,7 +28,7 @@ const BAD: Record<SignalId, Phrase> = {
   developer_holding: (s) => `the creator holds ${s.value}`,
   pool_age: (s) => `it started trading ${s.value} ago`,
   price_crash: (s) => `the price fell ${fell(s)} in 24h`,
-  gt_score: (s) => `trust score is only ${s.value}`,
+  gt_score: (s) => `CoinGecko rates it only ${outOf100(s)}`,
   coingecko_listed: () => 'it is not listed on CoinGecko',
   socials: () => 'it has no website or socials',
 }
@@ -37,7 +39,7 @@ const WARN: Record<SignalId, Phrase> = {
   mint_authority: () => 'the issuer can print more',
   freeze_authority: () => 'the issuer can freeze tokens',
   pool_age: (s) => `it is only ${s.value} old`,
-  gt_score: (s) => `trust score is ${s.value}`,
+  gt_score: (s) => `CoinGecko rates it ${outOf100(s)}`,
 }
 
 const rank = (s: Signal): number => (s.status === 'bad' ? (s.critical ? 0 : 1) : s.status === 'warn' ? 2 : 3)

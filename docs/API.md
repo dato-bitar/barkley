@@ -249,6 +249,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | **Request L:** GT-Score-Befund in Alltagssprache („CoinGecko scores it only 23 of 100.“), auch in der `headline`. `value` unverändert. |
 | 10.12.2026 | **Request K2:** Holdings mit `sol { amount, priceUsd }`, Konto-Details pro Token (`account`, `programId`, `rawAmount`, `decimals`, `delegate`, `delegatedAmount`, `unlimited`, `accounts`) und `emptyAccounts` + `emptyAccountsRentSol` fürs Aufräumen. |
 | 10.12.2026 | Holdings um `solBalance` und `approvals` (Freigaben pro Token-Konto) erweitert; kostet 3 Einheiten. |
 | 10.12.2026 | **Request K:** `GET /v1/holdings?owner=` — Wallet-Bestände über die private RPC (Helius). Live gegen die offizielle Solana-RPC verglichen: identisch. |

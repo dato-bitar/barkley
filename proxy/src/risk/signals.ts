@@ -155,10 +155,13 @@ export function gtScoreSignal(info: TokenInfoAttributes): Signal {
   if (score === null) return make(base, 'unknown', null, 'No trust score yet.')
   const value = `${Math.round(score)}/100`
   const status = band(score, 60, 30, true)
+  // Plain words for beginners (request L): "GT Score" is jargon and "23/100" reads like a date. Naming CoinGecko keeps
+  // it clear that this is their rating, not Barkley's. First sentence = finding, the rest = what it means.
+  const outOf = `${Math.round(score)} of 100`
   const detail = {
-    good: `CoinGecko's GT Score is ${value}, based on pool, trading, holder and info quality.`,
-    warn: `CoinGecko's GT Score is ${value}. Some quality checks are weak.`,
-    bad: `CoinGecko's GT Score is only ${value}. Most quality checks fail.`,
+    good: `CoinGecko scores it ${outOf}. Pools, trading, holders and project info look solid.`,
+    warn: `CoinGecko scores it ${outOf}. Some quality checks are weak.`,
+    bad: `CoinGecko scores it only ${outOf}. Most quality checks fail.`,
   }[status as 'good' | 'warn' | 'bad']
   return make(base, status, value, detail)
 }

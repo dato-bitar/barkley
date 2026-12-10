@@ -155,3 +155,23 @@ Vorlage:
 - Notizen: Die App liest jedes Feld einzeln und verhält sich ohne sie weiter sinnvoll (`sol.priceUsd` fehlt → SOL
   zählt nicht mit; `emptyAccounts` fehlt → die Gruppe „Empty accounts“ fehlt im Clean-up-Blatt; `programId` fehlt →
   die App fragt vor dem Signieren selbst beim RPC nach). Es bricht also nichts, solange K2 offen ist.
+
+## L. Wortlaut des GT-Score-Befunds ("20 of 100" statt "23/100")
+
+- Status: ✅ erledigt (10.12.) — Befund: „CoinGecko scores it only 23 of 100. Most quality checks fail.“ (gut: „… N of
+  100. Pools, trading, holders and project info look solid.“). Auch die `headline` sagt jetzt „CoinGecko rates it only
+  23 of 100“ statt „Trust score is only 23/100“ (sonst wirkt es wie Barkleys eigene Note). `value` bleibt „23/100“.
+  Neuer Test: kein Begründungstext enthält Abkürzungen wie „e.g. “, die das Trennen am ersten Punkt stören würden.
+- Für welche Seite / welchen Zweck: Token-Seite, Block „Why“. Die Zeilen zeigen jetzt den **Befund** aus
+  `signal.detail` fett (erster Satz) und darunter grau, was er bedeutet (Rest). Der Name der Prüfung
+  (`signal.label`) wird nicht mehr angezeigt — der Wert sagt alles, der Name nichts.
+- Was gewünscht ist: `gt_score` schreibt heute „CoinGecko's GT Score is only 23/100. Most quality checks fail.“
+  Besser wäre „CoinGecko scores it only 23 of 100. Most quality checks fail.“ (ebenso für `good`/`warn`):
+  1. „GT Score“ ist Fachjargon, den ein Einsteiger nicht kennt.
+  2. „23/100“ liest sich wie ein Datum oder ein Bruch; „23 of 100“ ist eindeutig.
+  3. Die Zuordnung zu CoinGecko muss im Satz bleiben, sonst hält man die Zahl für Barkleys eigene Note.
+     Barkley zeigt auf der Seite bewusst keinen eigenen Score mehr.
+- Wie oft: mit jedem Report.
+- Notizen: Reine Textänderung in `proxy/src/risk/signals.ts` (`gtScoreSignal`), keine Feldänderung. Die App zeigt
+  den Satz unverändert an und trennt ihn nur am ersten Punkt (`findingText` in `src/features/barkley/util/report-view.ts`).
+  Erster Satz = Befund, Rest = Bedeutung — neue Sätze bitte in dieser Form halten.
