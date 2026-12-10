@@ -1,7 +1,6 @@
 // Check (home): Barkley in the blue asks "What should I sniff?", the sheet below holds the search field,
 // your wallet at a glance, your tokens and the newest on Solana (decided step by step, FRONTEND-PLAN §10).
 import * as Clipboard from 'expo-clipboard'
-import * as Linking from 'expo-linking'
 import { type Href, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
@@ -16,6 +15,7 @@ import { SideDrawer } from '@/features/barkley/screens/side-drawer'
 import { formatUsdCompact, shortAddress } from '@/features/barkley/ui/risk-style'
 import { timeAgo } from '@/features/barkley/util/format'
 import { parseTokenInput } from '@/features/barkley/util/parse-token-input'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import {
   AppText,
   Chevron,
@@ -25,15 +25,12 @@ import {
   SearchField,
   Sheet,
   SkeletonRows,
-  Tap,
   TokenAvatar,
   VerdictPill,
 } from '@/features/ui'
 import { color, size, space, VERDICT } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
 
-/** CoinGecko asks for a linked credit wherever its data is shown. */
-const COINGECKO_API = 'https://www.coingecko.com/en/api'
 /** Lets a tap on a recent check land before the list hides on blur. */
 const BLUR_DELAY_MS = 150
 const RECENT_IN_SEARCH = 5
@@ -142,25 +139,6 @@ function RecentInSearch({ open }: { open: (mint: string) => void }) {
   )
 }
 
-function Footer() {
-  return (
-    <View style={styles.footer}>
-      <AppText color={color.muted} variant="caption">
-        Not financial advice.
-      </AppText>
-      <Tap
-        accessibilityLabel="Powered by CoinGecko API, opens coingecko.com"
-        accessibilityRole="link"
-        onPress={() => void Linking.openURL(COINGECKO_API).catch(() => undefined)}
-      >
-        <AppText style={styles.link} variant="label">
-          Powered by CoinGecko API
-        </AppText>
-      </Tap>
-    </View>
-  )
-}
-
 export function CheckScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
@@ -223,7 +201,7 @@ export function CheckScreen() {
               <View style={styles.blocks}>
                 <HomeWallet />
                 <HomeColumns />
-                <Footer />
+                <CoinGeckoCredit />
               </View>
             )}
           </View>
@@ -237,9 +215,7 @@ export function CheckScreen() {
 const styles = StyleSheet.create({
   /** Field to wallet: 16 plus the big numeral's own top space reads as the 20 above the field. */
   blocks: { gap: space.section, marginTop: -space.xs },
-  footer: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, justifyContent: 'center' },
   group: { gap: space.sm },
-  link: { textDecorationLine: 'underline' },
   page: { backgroundColor: color.paper, flex: 1 },
   sheet: { gap: space.lg, paddingHorizontal: space.page, paddingTop: space.page },
 })

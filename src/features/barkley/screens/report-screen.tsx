@@ -5,23 +5,11 @@ import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { BarkleyApiError, type RiskReport } from '@/features/barkley/data-access/barkley-api'
-import {
-  addRecentCheck,
-  addToWatchlist,
-  clearWatchedChange,
-  removeFromWatchlist,
-  updateWatched,
-  useWatchlist,
-} from '@/features/barkley/data-access/local-store'
+import { addRecentCheck, clearWatchedChange, updateWatched } from '@/features/barkley/data-access/local-store'
 import { useTokenReport } from '@/features/barkley/data-access/use-barkley-queries'
-import {
-  LinksSection,
-  MarketSection,
-  OwnersSection,
-  TradesSection,
-  WhySection,
-} from '@/features/barkley/screens/report-sections'
+import { LinksSection, MarketSection, OwnersSection, WhySection } from '@/features/barkley/screens/report-sections'
 import { ReportStage } from '@/features/barkley/screens/report-stage'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { clockTime } from '@/features/barkley/util/format'
 import { isTokenAddress } from '@/features/barkley/util/parse-token-input'
 import {
@@ -37,8 +25,6 @@ import {
 } from '@/features/ui'
 import { color, space, VERDICT } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
-
-const ACTION_AREA = 56 + space.lg + space.group
 
 function ReportLoading() {
   const router = useRouter()
@@ -104,50 +90,7 @@ function Footer({ report }: { report: RiskReport }) {
   return (
     <View style={{ alignItems: 'center', gap: space.xs }}>
       <AppText color={color.muted} variant="caption">{`Checked at ${clockTime(report.generatedAt)}`}</AppText>
-      <AppText color={color.muted} style={{ textAlign: 'center' }} variant="caption">
-        Not financial advice. Data by CoinGecko API
-      </AppText>
-    </View>
-  )
-}
-
-/** The one fixed action under a report: keep this token in your favorites, or take it out again. */
-function FavoriteAction({ report }: { report: RiskReport }) {
-  const insets = useSafeAreaInsets()
-  const watchlist = useWatchlist()
-  const favorite = watchlist.some((item) => item.mint === report.address)
-  const toggle = () =>
-    favorite
-      ? removeFromWatchlist(report.address)
-      : addToWatchlist({
-          addedAt: new Date().toISOString(),
-          changed: false,
-          imageUrl: report.imageUrl,
-          lastRisk: report.risk,
-          lastScore: report.score,
-          mint: report.address,
-          name: report.name,
-          symbol: report.symbol,
-        })
-  return (
-    <View
-      style={{
-        backgroundColor: color.paper,
-        bottom: 0,
-        left: 0,
-        paddingBottom: space.group + insets.bottom,
-        paddingHorizontal: space.page,
-        paddingTop: space.lg,
-        position: 'absolute',
-        right: 0,
-      }}
-    >
-      <Button
-        icon={favorite ? 'starFill' : 'star'}
-        label={favorite ? 'In favorites, tap to remove' : 'Add to favorites'}
-        onPress={toggle}
-        variant={favorite ? 'secondary' : 'primary'}
-      />
+      <CoinGeckoCredit />
     </View>
   )
 }
@@ -166,6 +109,7 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
   const address = mint && isTokenAddress(mint) ? mint : null
   const query = useTokenReport(address)
   const router = useRouter()
+  const insets = useSafeAreaInsets()
   useReportSideEffects(query.data)
 
   if (!address) {
@@ -209,7 +153,7 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
   const report = query.data
   return (
     <View style={{ backgroundColor: color.paper, flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: ACTION_AREA + space.section }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.section }}>
         <ReportStage report={report} />
         <Sheet barkley={{ pose: VERDICT[report.risk].pose, width: 112 }}>
           <View style={{ gap: space.section, padding: space.page, paddingTop: space.section }}>
@@ -217,13 +161,11 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
             <WhySection report={report} />
             <OwnersSection report={report} />
             <MarketSection report={report} />
-            <TradesSection report={report} />
             <LinksSection report={report} />
             <Footer report={report} />
           </View>
         </Sheet>
       </ScrollView>
-      <FavoriteAction report={report} />
     </View>
   )
 }

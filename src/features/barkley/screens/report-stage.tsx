@@ -1,11 +1,13 @@
-// The top of the report: the verdict stage. Data first, Barkley comments in a bubble (FRONTEND-PLAN §10, Balance).
+// The top of the report: who the token is and the verdict, Barkley's line in a bubble. The numbers live in the sheet
+// below (DESIGN-PRINCIPLES 2: nothing twice). Star and share sit top right, as on any object page.
 import { useRouter } from 'expo-router'
 import { Share, View } from 'react-native'
 
 import type { RiskReport } from '@/features/barkley/data-access/barkley-api'
-import { formatUsdCompact, shortAddress } from '@/features/barkley/ui/risk-style'
-import { ageText, formatCount, redFlagText, scoreEvidence, tickerIfDifferent } from '@/features/barkley/util/format'
-import { AppText, Chip, GlassButton, Icon, Metrics, SpeechBubble, Stage, TokenAvatar } from '@/features/ui'
+import { addToWatchlist, removeFromWatchlist, useWatchlist } from '@/features/barkley/data-access/local-store'
+import { shortAddress } from '@/features/barkley/ui/risk-style'
+import { ageText, redFlagText, scoreEvidence, tickerIfDifferent } from '@/features/barkley/util/format'
+import { AppText, GlassButton, Icon, SpeechBubble, Stage, TokenAvatar } from '@/features/ui'
 import { space, type as typeScale, VERDICT } from '@/features/ui/theme'
 
 /** The red flags behind a verdict. At least one, or there would be no verdict to explain. */
@@ -21,7 +23,7 @@ function shareText(report: RiskReport): string {
     `Barkley checked ${report.name ?? 'a token'} (${report.symbol ?? '?'}): ${look.label}, ${evidence}.`,
     report.headline,
     `barkley://token/${report.address}`,
-    'Data by CoinGecko API',
+    'Powered by CoinGecko API',
   ].join('\n')
 }
 
@@ -34,19 +36,29 @@ async function share(report: RiskReport): Promise<void> {
   }
 }
 
-function Change({ value, color }: { value: number | null; color: string }) {
-  if (value === null)
-    return (
-      <AppText color={color} variant="metric">
-        –
-      </AppText>
-    )
-  const down = value < 0
+/** Keep this token in your favorites, or take it out again. */
+function FavoriteButton({ report, onDark }: { report: RiskReport; onDark: boolean }) {
+  const favorite = useWatchlist().some((item) => item.mint === report.address)
+  const toggle = () =>
+    favorite
+      ? removeFromWatchlist(report.address)
+      : addToWatchlist({
+          addedAt: new Date().toISOString(),
+          changed: false,
+          imageUrl: report.imageUrl,
+          lastRisk: report.risk,
+          lastScore: report.score,
+          mint: report.address,
+          name: report.name,
+          symbol: report.symbol,
+        })
   return (
-    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 2 }}>
-      <Icon color={color} name={down ? 'arrowDown' : 'arrowUp'} size={14} />
-      <AppText color={color} variant="metric">{`${Math.abs(value).toFixed(1)}%`}</AppText>
-    </View>
+    <GlassButton
+      icon={favorite ? 'starFill' : 'star'}
+      label={favorite ? 'In favorites, tap to remove' : 'Add to favorites'}
+      onDark={onDark}
+      onPress={toggle}
+    />
   )
 }
 
@@ -67,7 +79,12 @@ export function ReportStage({ report }: { report: RiskReport }) {
       bottomPad={space.section + space.section + space.lg}
       left={<GlassButton icon="back" label="Back" onPress={() => router.back()} />}
       onDark={look.onDark}
-      right={<GlassButton icon="share" label="Share verdict" onPress={() => void share(report)} />}
+      right={
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <FavoriteButton onDark={look.onDark} report={report} />
+          <GlassButton icon="share" label="Share verdict" onPress={() => void share(report)} />
+        </View>
+      }
     >
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.md, marginTop: space.md }}>
         <TokenAvatar size={40} symbol={report.symbol ?? undefined} uri={report.imageUrl ?? undefined} />
@@ -77,7 +94,6 @@ export function ReportStage({ report }: { report: RiskReport }) {
             {ticker ? <AppText color={fg} style={{ opacity: 0.75 }} variant="label">{`  ${ticker}`}</AppText> : null}
           </AppText>
           <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            <Chip label="Solana" />
             <AppText color={fg} style={[typeScale.mono, { opacity: 0.82 }]}>
               {shortAddress(report.address)}
             </AppText>
@@ -88,10 +104,11 @@ export function ReportStage({ report }: { report: RiskReport }) {
         </View>
       </View>
 
+      {/* Verdict and its evidence on the left; the right side belongs to Barkley on the sheet's edge. */}
       <View
-        style={{ alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', marginTop: space.page }}
+        style={{ alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.page }}
       >
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm }}>
+        <View style={{ alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: space.sm }}>
           <Icon color={fg} name={look.icon} size={28} />
           <AppText color={fg} variant="verdict">
             {look.label}
@@ -109,17 +126,6 @@ export function ReportStage({ report }: { report: RiskReport }) {
             {redFlagText(redFlags)}
           </AppText>
         )}
-      </View>
-
-      <View style={{ marginTop: space.lg }}>
-        <Metrics
-          items={[
-            { label: 'Liquidity', value: formatUsdCompact(report.market.liquidityUsd) },
-            { label: 'Holders', value: formatCount(report.market.holdersCount) },
-            { label: '24 hours', value: <Change color={fg} value={report.market.priceChange24hPct} /> },
-          ]}
-          tint={fg}
-        />
       </View>
 
       <View style={{ marginTop: space.lg, maxWidth: 196 }}>

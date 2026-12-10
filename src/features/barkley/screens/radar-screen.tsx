@@ -9,6 +9,7 @@ import type { Radar, RadarItem, RadarList } from '@/features/barkley/data-access
 import { useWatchlist } from '@/features/barkley/data-access/local-store'
 import { useRadar } from '@/features/barkley/data-access/use-barkley-queries'
 import { radarCountText, radarSubtitle, radarUpdatedText, skippedText } from '@/features/barkley/util/radar-text'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import {
   AppText,
   DataBar,
@@ -70,8 +71,9 @@ export function RadarScreen() {
             <RadarContent data={radar.data} open={(mint) => router.push(`/token/${mint}` as Href)} />
           )}
           <AppText color={color.muted} style={styles.footer} variant="caption">
-            Quick checks. Open a token for the full check. Data by CoinGecko API
+            Quick checks. Open a token for the full check.
           </AppText>
+          <CoinGeckoCredit />
         </View>
       </Sheet>
     </ScrollView>

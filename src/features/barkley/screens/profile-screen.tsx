@@ -13,6 +13,7 @@ import {
 } from '@/features/barkley/data-access/local-store'
 import { ProfilePage, SwitchRow } from '@/features/barkley/screens/profile-page-shell'
 import { ProfileWalletRows } from '@/features/barkley/screens/profile-wallet-rows'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { AppText, Chevron, KeyValueRow, KeyValueRows, Row, Rows, SectionHead } from '@/features/ui'
 import { color, space } from '@/features/ui/theme'
 import packageJson from '../../../../package.json'
@@ -79,9 +80,7 @@ export function ProfileScreen() {
             trailing={<Chevron />}
           />
         </Rows>
-        <AppText color={color.muted} variant="caption">
-          Data by CoinGecko API
-        </AppText>
+        <CoinGeckoCredit lead={null} />
         <AppText color={color.muted} variant="caption">
           {`${appName} ${packageJson.version}`}
         </AppText>

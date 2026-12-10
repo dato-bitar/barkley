@@ -6,9 +6,9 @@ import { View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 
 import type { ChartRange, RiskReport, Signal } from '@/features/barkley/data-access/barkley-api'
-import { useHolders, useTokenChart, useTrades } from '@/features/barkley/data-access/use-barkley-queries'
-import { formatPrice, formatUsdCompact, shortAddress } from '@/features/barkley/ui/risk-style'
-import { formatCount, timeAgo } from '@/features/barkley/util/format'
+import { useHolders, useTokenChart } from '@/features/barkley/data-access/use-barkley-queries'
+import { formatPrice, formatUsdCompact } from '@/features/barkley/ui/risk-style'
+import { formatCount } from '@/features/barkley/util/format'
 import { topHoldersShare } from '@/features/barkley/util/holders'
 import { safeHttpsUrl, urlHostname } from '@/features/barkley/util/safe-url'
 import {
@@ -69,8 +69,6 @@ function SignalRow({ signal }: { signal: Signal }) {
       leading={<IconCircle icon={look.icon} variant={look.variant} />}
       subtitle={signal.detail}
       title={signal.label}
-      trailing={signal.value ? <AppText variant="rowTitle">{signal.value}</AppText> : undefined}
-      trailingLabel={signal.value ?? undefined}
     />
   )
 }
@@ -143,7 +141,8 @@ function Chart({ mint, pool }: { mint: string; pool: string | null }) {
   const [width, setWidth] = useState(0)
   const chart = useTokenChart(mint, pool, ranges[index])
   const points = chart.data ?? []
-  const height = 136
+  // The box is 160 high with 16 padding: the drawing gets exactly what is left inside it.
+  const height = 160 - space.lg * 2
   let d = ''
   if (points.length > 1 && width > 0) {
     const min = Math.min(...points.map((p) => p.c))
@@ -159,28 +158,31 @@ function Chart({ mint, pool }: { mint: string; pool: string | null }) {
   return (
     <View style={{ gap: space.md }}>
       <Segmented index={index} items={ranges.map((label) => ({ label }))} label="Chart range" onChange={setIndex} />
-      <View
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width - space.lg * 2)}
-        style={{
-          backgroundColor: color.surface,
-          borderRadius: radius.lg,
-          height: 160,
-          justifyContent: 'center',
-          padding: space.lg,
-        }}
-      >
-        {chart.isPending ? (
-          <Skeleton height={height} radius={radius.md} />
-        ) : d ? (
-          <Svg height={height} width={width}>
-            <Path d={d} fill="none" stroke={color.ink} strokeLinejoin="round" strokeWidth={2.5} />
-          </Svg>
-        ) : (
-          <AppText color={color.muted} style={{ textAlign: 'center' }} variant="caption">
-            No price history for this range yet.
-          </AppText>
-        )}
-      </View>
+      {!chart.isPending && points.length < 2 ? (
+        // No history is a fact, not a picture: one quiet line instead of an empty grey box.
+        <AppText color={color.muted} variant="caption">
+          No price history for this range yet.
+        </AppText>
+      ) : (
+        <View
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width - space.lg * 2)}
+          style={{
+            backgroundColor: color.surface,
+            borderRadius: radius.lg,
+            height: 160,
+            justifyContent: 'center',
+            padding: space.lg,
+          }}
+        >
+          {chart.isPending || !d ? (
+            <Skeleton height={height} radius={radius.md} />
+          ) : (
+            <Svg height={height} width={width}>
+              <Path d={d} fill="none" stroke={color.ink} strokeLinejoin="round" strokeWidth={2.5} />
+            </Svg>
+          )}
+        </View>
+      )}
     </View>
   )
 }
@@ -216,28 +218,6 @@ export function MarketSection({ report }: { report: RiskReport }) {
         </View>
       ) : null}
       <Chart mint={report.address} pool={m.topPoolAddress} />
-    </View>
-  )
-}
-
-export function TradesSection({ report }: { report: RiskReport }) {
-  const trades = useTrades(report.address, report.market.topPoolAddress)
-  const list = (trades.data ?? []).slice(0, 6)
-  if (list.length === 0) return null
-  return (
-    <View style={{ gap: space.md }}>
-      <SectionHead label="Recent trades" />
-      <Rows>
-        {list.map((t) => (
-          <Row
-            key={t.txHash}
-            leading={<IconCircle icon={t.kind === 'buy' ? 'arrowUp' : 'arrowDown'} variant="neutral" />}
-            subtitle={`${shortAddress(t.wallet)}, ${timeAgo(new Date(t.t * 1000).toISOString())}`}
-            title={t.kind === 'buy' ? 'Buy' : 'Sell'}
-            trailing={<AppText variant="rowTitle">{formatUsdCompact(t.amountUsd)}</AppText>}
-          />
-        ))}
-      </Rows>
     </View>
   )
 }

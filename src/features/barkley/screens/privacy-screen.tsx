@@ -2,6 +2,7 @@
 import { StyleSheet, View } from 'react-native'
 
 import { ProfilePage } from '@/features/barkley/screens/profile-page-shell'
+import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { AppText, SectionHead } from '@/features/ui'
 import { color, space } from '@/features/ui/theme'
 
@@ -70,9 +71,7 @@ export function PrivacyScreen() {
           Connecting your wallet asks you to sign one message. That signature only proves the wallet is yours. It moves
           no tokens, it costs nothing, and it gives Barkley no permission to touch anything you own.
         </AppText>
-        <AppText color={color.muted} variant="caption">
-          Data by CoinGecko API. Not financial advice.
-        </AppText>
+        <CoinGeckoCredit />
       </View>
     </ProfilePage>
   )

@@ -124,7 +124,7 @@ export function HowScreen() {
           is not financial advice.
         </AppText>
         <AppText color={color.muted} variant="caption">
-          Data by CoinGecko API, onchain data through GeckoTerminal.
+          Powered by CoinGecko API, onchain data through GeckoTerminal.
         </AppText>
       </View>
     </ProfilePage>
