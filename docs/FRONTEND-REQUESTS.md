@@ -6,7 +6,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 ---
 
 ## 1. Standard-Netzwerk auf Mainnet umstellen
-- Status: offen
+- Status: ✅ erledigt (10.12.) — Standard Mainnet mit `https://api.mainnet-beta.solana.com`, Speicher-Schlüssel neu (`wallet-ui:cluster:v2`), damit Handys mit altem Devnet-Standard auf Mainnet starten. Die „Check-Quittung“ entfällt im neuen Design; die Signatur ist jetzt „Sign in with Solana“ beim Verbinden (kostenlos).
 - Befund (09.12., Test mit Phantom auf Pixel 10 Pro): Beim Verbinden meldet Phantom, die App wolle ein Testnet öffnen, das
   nicht existiert. Ursache: `DEFAULT_CLUSTER_ID = 'solana:devnet'` in `src/features/cluster/data-access/cluster-store.ts`.
   Phantom zeigt Devnet/Testnet nur mit eingeschaltetem „Testnet-Modus“ — normale Nutzer haben den nicht.
@@ -16,28 +16,39 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - Hinweis: Die Jury testet evtl. mit „Fake Wallet“ im Emulator — die unterstützt alle Netzwerke, also kein Problem.
 
 ## 3. Produktions-Server ist live
-- Status: offen
+- Status: ✅ erledigt (10.12.) — `.env` und `.env.example` zeigen auf `https://barkley-proxy.dato-persoenlich.workers.dev` (`/v1/health` → plan pro geprüft). Metro neu starten.
 - `https://barkley-proxy.dato-persoenlich.workers.dev` läuft mit allen Endpunkten aus `API.md` (inkl. radar, trades, range).
 - Wunsch: In `.env` `EXPO_PUBLIC_BARKLEY_API_URL` auf diese Adresse setzen (dann braucht das Handy kein `adb reverse tcp:8787`
   mehr, und die Jury-APK funktioniert ohne PC). Für Backend-Experimente bleibt `http://127.0.0.1:8787` möglich.
   Nach Änderung der `.env` Metro neu starten (`EXPO_PUBLIC_*` wird beim Bundeln eingesetzt).
 
+## 9. Haupt-README, Einreichungstexte und CI liegen bereit
+- Status: offen (ergänzen, wenn die App fertig ist)
+- `README.md` (Repo-Wurzel) ist neu geschrieben, für die Jury: Features, Testpfad mit live geprüften Tokens,
+  „How Coingecko API is used“, „How Solana is used“, Architektur, Build-Anleitung (inkl. Windows-Pfad-Hinweis).
+  Bereits angepasst an deine Entscheidungen: keine Check-Quittung, Signatur = Sign in with Solana.
+  **Bitte ergänzen:** 2–4 Screenshots/GIFs (Pflicht laut Listing) und Features, die nur die App hat (Barks, Clean up,
+  Teilen) — und nichts drinlassen, was in der finalen APK nicht funktioniert.
+- `docs/SUBMISSION.md`: alle Felder fürs Einreichungsformular + Checkliste + Video-Sprechtext (folgt deinem Plan, Abschnitt 7).
+- `.github/workflows/proxy.yml`: GitHub führt die Backend-Tests bei jeder Änderung aus.
+- Finale APK: `reactNativeArchitectures=arm64-v8a,x86_64` (Emulator der Jury) und `.env` auf den Produktions-Server.
+
 ## 8. Analyst-Key ist aktiv — Request E live
-- Status: offen
+- Status: Daten-Teil ✅ (10.12.), UI folgt
 - `/v1/health` meldet jetzt `plan: "pro"`. Radar liefert **15** Tokens, Batch/Barks bis 20.
 - **Neu:** `GET /v1/token/:mint/holders` (Top 10 mit Labels, Halter-Anzahl, 30-Tage-Verlauf) — siehe API.md. Für „Who owns it“.
 - Hinweis: Ein kalter Trending-Radar dauert jetzt bis ~8 s (15 Tokens), danach 2 Min. gecacht → Ladezustand zeigen
   (Barkley „sniffing…“), nicht als Fehler behandeln; Timeout im Client ≥ 20 s.
 
 ## 7. Kleine Änderungen nach dem Abschluss-Review (10.12.)
-- Status: offen (nur prüfen, ob die UI das verträgt)
+- Status: Daten-Teil ✅ (10.12.), UI folgt
 - Radar liefert mit dem Demo-Key jetzt max. **6** statt 10 Einträge (mit Analyst-Key 15 statt 20) — CoinGecko-Kontingent.
   Layouts/Texte wie „17 of 20“ bitte aus `items.length` bzw. `counts` ableiten, nicht fest annehmen.
 - Neue Texte: `headline` bei low = „No red flags in the onchain data.“; Kurs-Grund = „… fell 70% in 24h“.
 - Neues Feld `market.topPoolLiquidityUsd` (nur Haupt-Pool) — fürs UI nicht nötig, `liquidityUsd` bleibt die Anzeigezahl.
 
 ## 6. ⚠️ DRINGEND: falsche Token-2022-Programm-ID im Wallet-Scan
-- Status: offen
+- Status: ✅ erledigt (10.12.) — ID ersetzt; per RPC gegengeprüft (Owner des PYUSD-Mints = `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`). Test mit echter Wallet steht noch aus.
 - Befund (Kalibrierung 09.12. nachts): In `src/features/barkley/data-access/use-wallet-holdings.ts` steht
   `TokenzQdBNbLqP5VUfLbU1Pxvpgtq36AoHHZy7oVfHBc` — **falsch** (Fehler von mir aus dem ersten Wurf).
   Richtig ist **`TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`** (live per RPC geprüft: Owner von PYUSD).
@@ -46,7 +57,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - Wunsch: ID ersetzen und mit einer Wallet testen, die einen Token-2022-Token hält. (Im Backend ist sie schon korrigiert.)
 
 ## 5. Barks (Request G) — Lite-Variante umsetzen
-- Status: offen
+- Status: Logik ✅ (10.12.), Notifications/Hintergrund folgt mit Rebuild
 - Entscheidung: **keine** Firebase-/Server-Push-Variante, sondern lokale Benachrichtigungen. Endpunkt `POST /v1/barks` ist live (API.md).
 - So einbauen:
   1. Pakete `expo-notifications` (lokale Notifications, kein FCM nötig) und `expo-background-task` → **neuer Android-Build nötig**.
@@ -62,7 +73,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - Demo-Tipp fürs Video: Snapshot mit einem künstlich hohen `liquidityUsd` speichern → nächste Prüfung bellt sofort „liquidity crashed“.
 
 ## 4. Neue Felder aus dem Code-Review
-- Status: offen
+- Status: Daten-Teil ✅ (10.12.), UI folgt
 - Report + Radar-Items haben jetzt `impersonationChecked: boolean` (siehe API.md). Bei `false` (Batch/„My tokens“, Radar)
   ist das Urteil vorläufig → z. B. kleiner Hinweis „preliminary — tap for full check“.
 - Radar hat `skipped` (Anzahl ausgelassener Tokens) und liefert 503 statt leerer Liste, wenn CoinGecko überlastet ist →
@@ -70,7 +81,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - `links` enthalten nur noch sichere https-Links; trotzdem vor dem Öffnen nichts weiter zu tun.
 
 ## 2. Suche: neue Felder nutzen
-- Status: offen
+- Status: Daten-Teil ✅ (10.12.), UI folgt
 - `/v1/search` liefert jetzt zusätzlich `volume24hUsd` und `listedOnCoinGecko` (siehe `API.md`) und sortiert Nachahmer nach hinten.
 - Wunsch: `SearchHit` in `barkley-api.ts` um die beiden Felder ergänzen; Treffer mit `listedOnCoinGecko: false`
   und gleichem Namen/Symbol wie ein gelisteter Treffer als „possible copycat“ kennzeichnen.
