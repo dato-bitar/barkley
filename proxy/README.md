@@ -17,6 +17,7 @@ Every verdict is built from CoinGecko onchain data (network `solana`). Nothing i
 | `/onchain/search/pools` | token search, copycat detection |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | price charts (24h / 48h / 7d / 30d) |
 | `/onchain/networks/solana/pools/{pool}/trades` | recent buys and sells |
+| `/onchain/networks/solana/tokens/{address}/top_holders`, `/holders_chart` | top 10 holders with labels, 30-day holder count (Analyst plan) |
 | `/onchain/networks/solana/new_pools`, `/trending_pools` | the Radar: brand-new and trending tokens with verdicts |
 
 **Solana onchain:** when CoinGecko has no mint/freeze authority data (common for Token-2022 mints such as PYUSD),
@@ -64,9 +65,9 @@ npx wrangler dev --port 8787       # http://127.0.0.1:8787/v1/health
 
 | Command | What it does |
 |---|---|
-| `npm test` | 160 unit + routing tests (Vitest), ~97.67% line coverage |
+| `npm test` | 166 unit + routing tests (Vitest), ~97.67% line coverage |
 | `npm run typecheck` | TypeScript, strict |
-| `npm run smoke [url]` | 12 live checks against a running proxy (default: production) |
+| `npm run smoke [url]` | 13 live checks against a running proxy (default: production) |
 | `npm run calibrate [url]` | rates ~70 real tokens and compares with expectations → `calibration/results.md` |
 | `npm run deploy` | deploy to Cloudflare (`npx wrangler secret put CG_API_KEY` once) |
 

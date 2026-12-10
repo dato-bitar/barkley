@@ -1,4 +1,13 @@
-import { CHART_RANGES, type ChartRange, type CoinGeckoClient, type SearchHit, UpstreamError } from './coingecko/client'
+import {
+  CHART_RANGES,
+  type ChartRange,
+  type CoinGeckoClient,
+  type CoinGeckoPlan,
+  type Holder,
+  type HolderCountPoint,
+  type SearchHit,
+  UpstreamError,
+} from './coingecko/client'
 import { fail, isSolanaAddress, mapWithLimit, ok } from './http'
 import { buildReport } from './risk/score'
 import type { ImpersonatedToken, PoolAttributes, RiskReport, TokenInfoAttributes } from './risk/types'
@@ -145,6 +154,33 @@ export async function handleTrades(client: CoinGeckoClient, mint: string, pool: 
     if (error instanceof UpstreamError && error.status === 404) return fail(404, 'No trades for this pool yet.')
     return upstreamFailure(error)
   }
+}
+
+const MAX_HOLDERS = 10
+
+export interface HoldersView {
+  top: Holder[]
+  /** Latest holder count from the history, null if the history is unavailable. */
+  count: number | null
+  history: HolderCountPoint[]
+}
+
+/** Top holders + 30-day holder count (API request E). Needs the Analyst plan; the history is optional. */
+export async function handleHolders(client: CoinGeckoClient, mint: string, plan: CoinGeckoPlan): Promise<Response> {
+  if (!isSolanaAddress(mint)) return fail(400, 'That is not a valid Solana token address.')
+  if (plan !== 'pro') return fail(404, 'Top holders are not available on this server.')
+  const [top, history] = await Promise.allSettled([client.topHolders(mint), client.holdersHistory(mint)])
+  if (top.status === 'rejected') {
+    if (top.reason instanceof UpstreamError && top.reason.status === 404) return fail(404, 'No holder data for this token yet.')
+    return upstreamFailure(top.reason)
+  }
+  const points = history.status === 'fulfilled' ? history.value : []
+  const view: HoldersView = {
+    top: top.value.slice(0, MAX_HOLDERS),
+    count: points.at(-1)?.count ?? null,
+    history: points,
+  }
+  return ok(view)
 }
 
 export interface BatchItem {

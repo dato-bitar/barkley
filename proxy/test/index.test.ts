@@ -15,6 +15,8 @@ function upstream(url: string): Response {
   if (url.includes(`/tokens/${BONK}/pools`)) return json(bonkPools)
   if (url.includes('/ohlcv/')) return json({ data: { attributes: { ohlcv_list: [[1, 1, 1, 1, 1, 1]] } } })
   if (url.includes('/trades')) return json({ data: [] })
+  if (url.includes('/top_holders')) return json({ data: { attributes: { holders: [] } } })
+  if (url.includes('/holders_chart')) return json({ data: { attributes: { token_holders_list: [] } } })
   if (url.includes('/search/pools')) return json({ data: [], included: [] })
   if (url.includes('_pools')) return json({ data: [], included: [] })
   return json({}, 404)
@@ -90,6 +92,13 @@ describe('worker routing', () => {
     expect((await call('/v1/search?q=bonk')).status).toBe(200)
     expect((await call('/v1/radar?list=new')).status).toBe(200)
     expect((await call('/v1/radar?list=hot')).status).toBe(400)
+  })
+
+  it('routes holders: 404 on the demo plan, data on the pro plan', async () => {
+    expect((await call(`/v1/token/${BONK}/holders`)).status).toBe(404)
+    const pro = await call(`/v1/token/${BONK}/holders`, undefined, env({ CG_PLAN: 'pro' }))
+    expect(pro.status).toBe(200)
+    expect(fetchStub.mock.calls.some(([u]) => String(u).startsWith('https://pro-api.coingecko.com/'))).toBe(true)
   })
 
   it('charges the radar 5 units of the rate limit', async () => {

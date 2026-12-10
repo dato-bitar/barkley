@@ -49,7 +49,7 @@ Vorlage:
 - Notizen: OHLCV-Endpunkt, nur Schlusskurse nötig.
 
 ## E. Top-Halter (nur mit Analyst-Key)
-- Status: offen
+- Status: ✅ erledigt (10.12.) — `GET /v1/token/:mint/holders`, siehe API.md (Analyst-Key aktiv)
 - Für welche Seite / welchen Zweck: Token Report, Abschnitt „Who owns it“
 - Welche Daten genau: `GET /v1/token/:mint/holders` → `{ top: [{ address, percentage, label | null }] (Top 10), count, history: [{ t, count }] (30 Tage) }`
 - Wie oft: beim Öffnen des Abschnitts

@@ -22,6 +22,13 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
   mehr, und die Jury-APK funktioniert ohne PC). Für Backend-Experimente bleibt `http://127.0.0.1:8787` möglich.
   Nach Änderung der `.env` Metro neu starten (`EXPO_PUBLIC_*` wird beim Bundeln eingesetzt).
 
+## 8. Analyst-Key ist aktiv — Request E live
+- Status: offen
+- `/v1/health` meldet jetzt `plan: "pro"`. Radar liefert **15** Tokens, Batch/Barks bis 20.
+- **Neu:** `GET /v1/token/:mint/holders` (Top 10 mit Labels, Halter-Anzahl, 30-Tage-Verlauf) — siehe API.md. Für „Who owns it“.
+- Hinweis: Ein kalter Trending-Radar dauert jetzt bis ~8 s (15 Tokens), danach 2 Min. gecacht → Ladezustand zeigen
+  (Barkley „sniffing…“), nicht als Fehler behandeln; Timeout im Client ≥ 20 s.
+
 ## 7. Kleine Änderungen nach dem Abschluss-Review (10.12.)
 - Status: offen (nur prüfen, ob die UI das verträgt)
 - Radar liefert mit dem Demo-Key jetzt max. **6** statt 10 Einträge (mit Analyst-Key 15 statt 20) — CoinGecko-Kontingent.

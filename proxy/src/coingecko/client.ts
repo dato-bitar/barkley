@@ -74,6 +74,22 @@ export interface CoinGeckoClient {
   poolOhlcv(pool: string, mint: string, range?: ChartRange): Promise<OhlcvPoint[]>
   listPools(list: PoolList): Promise<ListedPool[]>
   poolTrades(pool: string, mint: string): Promise<Trade[]>
+  topHolders(mint: string): Promise<Holder[]>
+  holdersHistory(mint: string): Promise<HolderCountPoint[]>
+}
+
+export interface Holder {
+  address: string
+  percentage: number | null
+  /** CoinGecko's label for known wallets (exchanges, treasuries), if any. */
+  label: string | null
+  valueUsd: number | null
+}
+
+export interface HolderCountPoint {
+  /** Unix seconds. */
+  t: number
+  count: number
 }
 
 interface IncludedToken {
@@ -233,6 +249,50 @@ export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
       )
       return doc.data.map((trade) => toTrade(trade.attributes)).filter((trade): trade is Trade => trade !== null)
     },
+
+    // Analyst plan and above only.
+    async topHolders(mint) {
+      const doc = await get<{ data: { attributes: { holders?: RawHolder[] } } }>(
+        `/onchain/networks/solana/tokens/${mint}/top_holders`,
+        600,
+      )
+      return (doc.data.attributes.holders ?? []).map(toHolder)
+    },
+
+    async holdersHistory(mint) {
+      const doc = await get<{ data: { attributes: { token_holders_list?: [string, number][] } } }>(
+        `/onchain/networks/solana/tokens/${mint}/holders_chart?days=30`,
+        3_600,
+      )
+      return (doc.data.attributes.token_holders_list ?? [])
+        .map(([time, count]) => ({ t: Math.floor(Date.parse(time) / 1000), count: Number(count) }))
+        .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.count))
+        .sort((a, b) => a.t - b.t)
+    },
+  }
+}
+
+interface RawHolder {
+  address: string
+  label?: string | null
+  percentage?: string | null
+  value?: string | null
+}
+
+const MAX_LABEL = 40
+
+function finiteNumber(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+function toHolder(raw: RawHolder): Holder {
+  return {
+    address: raw.address,
+    percentage: finiteNumber(raw.percentage),
+    label: typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, MAX_LABEL) : null,
+    valueUsd: finiteNumber(raw.value),
   }
 }
 

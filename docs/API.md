@@ -11,7 +11,7 @@ Die Seiten der App sind frei gestaltbar. Diese API liefert **Fähigkeiten** (Dat
 |---|---|
 | Lokal (PC) | `http://127.0.0.1:8787` — starten: `cd C:\dev\barkley\proxy && npx wrangler dev --port 8787` |
 | Lokal (Handy per USB) | `adb reverse tcp:8787 tcp:8787`, dann im Handy ebenfalls `http://127.0.0.1:8787` |
-| **Produktion** | **`https://barkley-proxy.dato-persoenlich.workers.dev`** (Cloudflare Workers, Demo-Key; live seit 09.12.) |
+| **Produktion** | **`https://barkley-proxy.dato-persoenlich.workers.dev`** (Cloudflare Workers, **Analyst-Key seit 10.12.**, gültig bis 31.12.; live seit 09.12.) |
 
 Die App liest die Adresse aus `EXPO_PUBLIC_BARKLEY_API_URL` (Datei `C:\dev\barkley\.env`).
 Fertiger Client: `src/features/barkley/data-access/barkley-api.ts` (+ React-Query-Hooks in `use-barkley-queries.ts`).
@@ -112,6 +112,17 @@ Die 10 neuesten Trades im Pool, neueste zuerst (auffällige/anomale Trades sind 
 ```
 Explorer-Link: `https://solscan.io/tx/<txHash>`.
 
+### `GET /v1/token/:mint/holders` → `HoldersView` (nur mit Analyst-Key)
+```jsonc
+{ "top": [{ "address": "51yZ…QU5j", "percentage": 10.62, "label": null, "valueUsd": 17795245.94 }],  // Top 10
+  "count": 1015419,                                   // aktuelle Halter-Anzahl (letzter Verlaufspunkt), kann null sein
+  "history": [{ "t": 1794700800, "count": 1027130 }] } // ~30 Tage, täglich, älteste zuerst; leer wenn nicht verfügbar
+```
+- `label`: CoinGeckos Name für bekannte Wallets (Börsen, Treasuries), sonst `null` (max. 40 Zeichen).
+- `percentage`/`valueUsd` können `null` sein. Ohne Analyst-Key (`plan: "demo"` in `/v1/health`) → **404**.
+- Fällt nur der Verlauf aus, kommen trotzdem die Top-Halter (`history: []`, `count: null`). Kostet 2 Rate-Limit-Einheiten.
+- Explorer-Link pro Wallet: `https://solscan.io/account/<address>`.
+
 ### `GET /v1/radar?list=new|trending` → `Radar`
 Neue bzw. trendende Solana-Tokens mit fertigem Urteil — **ein** Aufruf reicht.
 ```jsonc
@@ -194,6 +205,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | **Analyst-Key aktiv** (`plan: "pro"`): Batch/Barks bis 20, Radar 15 Tokens (kalt bis ~8 s, dann 2 Min. gecacht). Neu: `GET /v1/token/:mint/holders` (Request E). |
 | 10.12.2026 | Abschluss-Review: neues Feld `market.topPoolLiquidityUsd`; Barks vergleichen nur noch den Haupt-Pool (kein Fehl-Rug, wenn ein zweiter Pool ruhig wird). Liquidität: Pool zählt max. 500× sein 24h-Volumen; Fallback auf den umsatzstärksten gehandelten Pool, wenn SOL/USDC/USDT-Pools tot sind; 0 wenn 24 h nichts gehandelt. Radar max. 6/15. Texte: „in the onchain data“, „in 24h“. |
 | 09.12.2026 | Kalibrierung Lauf 2: `market.liquidityUsd` (und Signal `liquidity`) = **Summe aller Pools gegen SOL/USDC/USDT** statt nur des umsatzstärksten Pools (Label jetzt „Money in the trading pools“). Mint-/Freeze-Rechte werden direkt aus der Solana-Chain gelesen, wenn CoinGecko keine Daten hat (Token-2022, z. B. PYUSD). |
 | 09.12.2026 | Barks-Review-Fixes: Snapshot-Felder `poolAddress`, `alertedRisk`, `calmChecks` (unverändert zurückschicken), stabile `id`, Entprellung, kein Rug bei Pool-Wechsel/fehlenden Daten. Batch + Barks kosten 2 Einheiten pro Token. |

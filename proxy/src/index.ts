@@ -1,5 +1,5 @@
 import { type CoinGeckoPlan, createCoinGeckoClient, type MemoryCacheEntry } from './coingecko/client'
-import { handleBatch, handleChart, handleSearch, handleToken, handleTrades, MAX_BATCH } from './handlers'
+import { handleBatch, handleChart, handleHolders, handleSearch, handleToken, handleTrades, MAX_BATCH } from './handlers'
 import { handleBarks } from './barks'
 import { handleRadar, type RadarCacheEntry } from './radar'
 import { fail, ok } from './http'
@@ -17,6 +17,7 @@ export interface Env {
 const TOKEN_ROUTE = /^\/v1\/token\/([^/]+)$/
 const CHART_ROUTE = /^\/v1\/token\/([^/]+)\/chart$/
 const TRADES_ROUTE = /^\/v1\/token\/([^/]+)\/trades$/
+const HOLDERS_ROUTE = /^\/v1\/token\/([^/]+)\/holders$/
 const RADAR_COST = 5
 // Demo key: ~30 CoinGecko calls/min for everyone; a cold radar costs 1 + 2 per item. Pro: stay under the
 // Workers Free limit of 50 subrequests per request (1 + 2 per item, plus occasional RPC lookups).
@@ -116,6 +117,13 @@ export default {
 
     const trades = TRADES_ROUTE.exec(url.pathname)
     if (request.method === 'GET' && trades?.[1]) return handleTrades(client, trades[1], url.searchParams.get('pool'))
+
+    const holders = HOLDERS_ROUTE.exec(url.pathname)
+    if (request.method === 'GET' && holders?.[1]) {
+      // Two CoinGecko calls (top holders + history), so two units.
+      if (!(await consume(UNITS_PER_TOKEN - 1))) return fail(429, 'Slow down a little and try again in a minute.')
+      return handleHolders(client, holders[1], plan)
+    }
 
     const token = TOKEN_ROUTE.exec(url.pathname)
     if (request.method === 'GET' && token?.[1]) return handleToken(client, token[1], now)
