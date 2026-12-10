@@ -3,7 +3,7 @@ import { Account, type SignInPayload, type SolanaClusterId } from '@wallet-ui/re
 import * as Linking from 'expo-linking'
 import { WalletSignInSession } from '@/features/wallet/util/create-sign-in-session'
 
-export const APP_DOMAIN = 'safescan'
+export const APP_DOMAIN = 'barkley'
 export const APP_URI = Linking.createURL('/')
 export const EXPIRES_AT_SECONDS = 60
 
@@ -30,7 +30,7 @@ export function createSignInPayload({
     nonce: session.nonce,
     notBefore: issuedAt,
     requestId: session.requestId,
-    resources: [createAppResource('/settings'), createAppResource('/tools'), createAppResource('/wallet')].sort(),
+    resources: [createAppResource('/profile'), createAppResource('/tools'), createAppResource('/wallet')].sort(),
     statement,
     uri,
     version: '1',

@@ -1,62 +1,33 @@
 import '../global.css'
 
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { Tabs } from 'expo-router/js-tabs'
+import { type BottomTabBarProps, Tabs } from 'expo-router/js-tabs'
+
+import { useUnreadBarkCount } from '@/features/barkley/data-access/local-store'
 import { AppProviders } from '@/features/core/data-access/app-providers'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { Dock } from '@/features/ui/dock'
+import { color } from '@/features/ui/theme'
+
+/** The dock with the unread barks on the Barks tab. */
+function DockWithBadges(props: BottomTabBarProps) {
+  const unread = useUnreadBarkCount()
+  return <Dock {...props} badges={{ barks: unread }} />
+}
 
 export default function Layout() {
   return (
     <AppProviders>
-      <AppTabs />
+      <Tabs
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.paper } }}
+        tabBar={(props) => <DockWithBadges {...props} />}
+      >
+        <Tabs.Screen name="(check)" options={{ title: 'Check' }} />
+        <Tabs.Screen name="wallet" options={{ title: 'Wallet' }} />
+        <Tabs.Screen name="barks" options={{ title: 'Barks' }} />
+        {/* Opened from the side drawer as Settings, never as a tab. */}
+        <Tabs.Screen name="profile" options={{ href: null }} />
+        {/* Template developer tools stay reachable by URL but are not part of the product. */}
+        <Tabs.Screen name="tools" options={{ href: null }} />
+      </Tabs>
     </AppProviders>
-  )
-}
-
-function AppTabs() {
-  const { backgroundColor, isDark, mutedColor, tintColor } = useTheme()
-
-  return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor },
-        tabBarActiveTintColor: tintColor,
-        tabBarHideOnKeyboard: true,
-        tabBarInactiveTintColor: mutedColor,
-        tabBarStyle: {
-          backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="(wallet)"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
-          ),
-          title: 'Wallet',
-        }}
-      />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
-          ),
-          title: 'Tools',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
-          title: 'Settings',
-        }}
-      />
-    </Tabs>
   )
 }

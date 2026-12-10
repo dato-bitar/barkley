@@ -1,0 +1,80 @@
+// Notifications: which alerts Barkley gives, and the one button that forgets everything.
+import { View } from 'react-native'
+
+import {
+  clearBarksInbox,
+  clearRecentChecks,
+  getWatchlist,
+  removeFromWatchlist,
+  setBarkPrefs,
+  setBarksState,
+  useBarkPrefs,
+} from '@/features/barkley/data-access/local-store'
+import { DangerAction, ProfilePage, SwitchRow } from '@/features/barkley/screens/profile-page-shell'
+import { AppText, Rows, SectionHead } from '@/features/ui'
+import { color, space } from '@/features/ui/theme'
+
+/** Everything the app remembers about this wallet, in one place, so "delete" really deletes. */
+function deleteLocalData(): void {
+  clearBarksInbox()
+  setBarksState({ lastCheckedAt: null, snapshot: null })
+  clearRecentChecks()
+  for (const token of getWatchlist()) removeFromWatchlist(token.mint)
+}
+
+export function NotificationsScreen() {
+  const prefs = useBarkPrefs()
+
+  return (
+    <ProfilePage caption="What Barkley barks about" title="Notifications">
+      <View style={{ gap: space.md }}>
+        <SectionHead label="Alerts" />
+        <Rows dividerInset={0}>
+          <SwitchRow
+            label="New tokens in my wallet"
+            note="Something landed that you did not buy"
+            onChange={(next) => setBarkPrefs({ newTokens: next })}
+            value={prefs.newTokens}
+          />
+          <SwitchRow
+            label="Rug alerts"
+            note="The money in the trading pool drops fast"
+            onChange={(next) => setBarkPrefs({ rugAlerts: next })}
+            value={prefs.rugAlerts}
+          />
+          <SwitchRow
+            label="Verdict changes"
+            note="A token you own or starred moves to another risk level"
+            onChange={(next) => setBarkPrefs({ verdictChanges: next })}
+            value={prefs.verdictChanges}
+          />
+        </Rows>
+      </View>
+
+      <View style={{ gap: space.md }}>
+        <SectionHead label="How this works" />
+        <AppText variant="body">
+          Barkley checks the tokens you hold and the ones you starred, from this phone. Nothing about your wallet is
+          stored on a server: the app only asks CoinGecko about token addresses and compares the answer with what it saw
+          last time.
+        </AppText>
+        <AppText color={color.muted} variant="caption">
+          Alerts appear here in Barks; phone notifications come with the next update.
+        </AppText>
+      </View>
+
+      <View style={{ gap: space.md }}>
+        <SectionHead label="Your data" />
+        <AppText variant="body">
+          Recent checks, your favorites, the Barks inbox and these settings live on this phone only.
+        </AppText>
+        <DangerAction
+          confirmLabel="Delete everything"
+          label="Delete my local data"
+          onConfirm={deleteLocalData}
+          question="This clears your favorites, recent checks and every bark on this phone. It cannot be undone."
+        />
+      </View>
+    </ProfilePage>
+  )
+}

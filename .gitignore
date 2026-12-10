@@ -32,6 +32,8 @@ yarn-error.*
 # local env files
 .env*.local
 .env
+.dev.vars
+.wrangler/
 
 # typescript
 *.tsbuildinfo
@@ -41,3 +43,7 @@ app-example
 # generated native folders
 /ios
 /android
+
+# local build logs
+android-build.log
+metro.log
