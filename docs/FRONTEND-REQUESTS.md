@@ -6,7 +6,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 ---
 
 ## 14. Wallet-Seite: K2 ist live
-- Status: offen (Frontend)
+- Status: ✅ erledigt (10.12., `656d9e2`) — Revoke aus `approvals[]`, Clean up nur `closable`, exakte Rent, Simulation vor dem Signieren, SOL im Gesamtwert, kein direkter `getTokenAccountsByOwner` mehr. Signieren auf dem Handy noch ungetestet.
 - Alle Felder aus K2 kommen jetzt mit `GET /v1/holdings` (siehe API.md). Damit kann die App den direkten
   `getTokenAccountsByOwner`-Aufruf für Revoke/Clean up streichen.
 - **Revoke:** direkt `approvals[]` nehmen — jedes Konto mit Freigabe einzeln, mit `tokenAccount` **und
@@ -16,7 +16,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - **Gesamtwert:** SOL zählt mit `sol.amount × sol.priceUsd`; ist eins davon `null`, SOL weglassen wie bisher.
 
 ## 13. Wallet-Bestände über den Proxy (dein Request K) — bereit
-- Status: offen (Frontend)
+- Status: ✅ erledigt (10.12.) — Proxy statt RPC, 422 ohne Retry, `staleTime` 20 s, nie „alles sicher“.
 - `GET /v1/holdings?owner=<address>` → `{ owner, items: [{ mint, amount }], truncated }`. Typen: `Holding`,
   `WalletHoldings` aus `@shared/types` (die `Holding`-Form ist dieselbe wie heute in `use-wallet-holdings.ts`).
 - Umstellen: `fetchHoldings` ruft den Proxy auf statt `mainnetRpc.getTokenAccountsByOwner`. Fehler: 502 → ErrorState mit Retry;
@@ -43,7 +43,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
   immer rot, auch bei „verified“), und bei großen Tokens Mint-/Freeze-Rechte als Gelb („Normal for stablecoins…“).
 
 ## 11. Sicherheits-Audit (10.12.): kleine Änderungen an den Daten
-- Status: offen (nur prüfen, ob die UI das verträgt)
+- Status: ✅ geprüft (10.12.) — `plan` wird nicht mehr gelesen (Barks prüfen `/holders`), der Rest braucht keine Änderung.
 - `/v1/health` liefert nur noch `{ status: 'ok' }` — **kein `plan` mehr**. Falls die App `plan` liest: stattdessen
   `/v1/token/:mint/holders` aufrufen und bei 404 den Abschnitt ausblenden.
 - `name`/`symbol` sind bereinigt und gekürzt (64/16 Zeichen, ggf. mit „…“) — Layouts nicht auf längere Namen auslegen.
@@ -53,7 +53,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - 429 kann jetzt auch kommen, wenn **alle** Nutzer zusammen zu viel abfragen (globales Limit) — gleicher Fehlerzustand.
 
 ## 10. ⚠️ Deine Arbeit ist noch nicht gesichert — bitte committen und pushen
-- Status: offen
+- Status: ✅ erledigt (10.12.) — Frontend committet und nach `dev` gepusht.
 - Seit 10.12. gibt es das **private** GitHub-Repo `https://github.com/dato-bitar/barkley` (Branch `dev`, CI für `proxy/` grün).
   Die Backend-Session committet nur `proxy/`, `docs/` und Repo-Dateien (README, LICENSE, NOTICE, `.github/`).
 - Alle Frontend-Änderungen (`src/`, `assets/barkley/`, `app.json`, `plugins/`, `package.json`, `.env.example`,
@@ -80,7 +80,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
   Nach Änderung der `.env` Metro neu starten (`EXPO_PUBLIC_*` wird beim Bundeln eingesetzt).
 
 ## 9. Haupt-README, Einreichungstexte und CI liegen bereit
-- Status: offen (ergänzen, wenn die App fertig ist)
+- Status: teilweise — `license` in der App-`package.json` ✅; Screenshots/README folgen, wenn die App fertig ist.
 - `README.md` (Repo-Wurzel) ist neu geschrieben, für die Jury: Features, Testpfad mit live geprüften Tokens,
   „How Coingecko API is used“, „How Solana is used“, Architektur, Build-Anleitung (inkl. Windows-Pfad-Hinweis).
   Bereits angepasst an deine Entscheidungen: keine Check-Quittung, Signatur = Sign in with Solana.
