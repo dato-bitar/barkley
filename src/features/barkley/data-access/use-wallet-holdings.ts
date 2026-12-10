@@ -1,10 +1,8 @@
-import { type Address, address } from '@solana/kit'
+import type { Address } from '@solana/kit'
 import { useQuery } from '@tanstack/react-query'
 
-import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
-
-const TOKEN_PROGRAM = address('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA')
-const TOKEN_2022_PROGRAM = address('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb')
+import { BarkleyApiError, barkleyApi } from '@/features/barkley/data-access/barkley-api'
+import { parseHoldings } from '@/features/barkley/data-access/holdings-parse'
 
 export const MAX_HOLDINGS = 20
 
@@ -14,28 +12,16 @@ export interface Holding {
   amount: number
 }
 
-interface ParsedTokenAccount {
-  account: { data: { parsed: { info: { mint: string; tokenAmount: { uiAmount: number | null } } } } }
-}
-
 async function fetchHoldings(owner: Address): Promise<Holding[]> {
-  const responses = await Promise.all(
-    [TOKEN_PROGRAM, TOKEN_2022_PROGRAM].map((programId) =>
-      mainnetRpc.getTokenAccountsByOwner(owner, { programId }, { encoding: 'jsonParsed' }).send(),
-    ),
-  )
-  const totals = new Map<string, number>()
-  for (const { value } of responses) {
-    for (const entry of value as unknown as ParsedTokenAccount[]) {
-      const { mint, tokenAmount } = entry.account.data.parsed.info
-      const amount = tokenAmount.uiAmount ?? 0
-      if (amount > 0) totals.set(mint, (totals.get(mint) ?? 0) + amount)
-    }
-  }
-  return [...totals.entries()].map(([mint, amount]) => ({ amount, mint }))
+  const holdings = parseHoldings(await barkleyApi.holdings(owner))
+  if (!holdings) throw new BarkleyApiError('The server sent a wallet Barkley cannot read.', 0)
+  return holdings
 }
 
-/** Token balances always come from mainnet, because CoinGecko market data only exists for mainnet tokens. */
+/**
+ * Token balances (mainnet, because CoinGecko market data only exists there), fetched through the proxy:
+ * the public Solana RPC throttles hard and refuses browsers (API-REQUESTS K).
+ */
 export function useWalletHoldings(owner: Address | null) {
   return useQuery({
     enabled: !!owner,

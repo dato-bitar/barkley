@@ -215,6 +215,8 @@ export const barkleyApi = {
     request<ChartPoint[]>(`${token(mint)}/chart?pool=${encodeURIComponent(pool)}&range=${range}`),
   health: () => request<HealthStatus>('/v1/health'),
   holders: (mint: string) => request<HoldersView>(`${token(mint)}/holders`),
+  /** Token balances of a wallet through the proxy's private Solana RPC (API.md, request K). Parse with `parseHoldings`. */
+  holdings: (owner: string) => request<unknown>(`/v1/holdings?owner=${encodeURIComponent(owner)}`),
   radar: (list: RadarList) => request<Radar>(`/v1/radar?list=${list}`),
   report: (mint: string) => request<RiskReport>(token(mint), undefined, hasSignals),
   search: (query: string) => request<SearchHit[]>(`/v1/search?q=${encodeURIComponent(query)}`),
