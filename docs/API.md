@@ -160,7 +160,7 @@ Der Server speichert **nichts**. Die App hält den letzten `snapshot` lokal (z. 
 // Response
 { "checkedAt": "2026-12-09T22:10:00.000Z",
   "snapshot": { "<mint>": { "risk": "low", "liquidityUsd": 186697.27, "poolAddress": "31p1…W777", "symbol": "Bonk",
-                            "alertedRisk": "low", "calmChecks": 0 } },   // → lokal speichern, UNVERÄNDERT zurückschicken
+                            "alertedRisk": "low", "calmChecks": 0, "poolsLiquidityUsd": 400735.08, "rugSuspect": false } },   // → lokal speichern, UNVERÄNDERT zurückschicken
   "barks": [{ "id": "rug_alert:<mint>:<pool>:<liquidityBefore>", "kind": "rug_alert", "mint": "…",
               "title": "Bonk: liquidity crashed",
               "body": "More than half of the trading pool is gone. This can be a rug pull.",
@@ -170,7 +170,7 @@ Der Server speichert **nichts**. Die App hält den letzten `snapshot` lokal (z. 
 | `kind` | Auslöser |
 |---|---|
 | `new_token` | Token in `holdings`, der im `previous` fehlt, Urteil `medium`/`high` |
-| `rug_alert` | Liquidität **desselben** Haupt-Pools ≤ 50 % des vorigen Werts (nur Pools ab $1.000) |
+| `rug_alert` | Der zuletzt gemerkte Haupt-Pool ist auf ≤ 50 % gefallen (nur Pools ab $1.000), das Geld ist nicht bloß in einen anderen Pool umgezogen, **und die nächste Prüfung bestätigt es** (eine Prüfung Verzögerung gegen Fehlalarme) |
 | `verdict_change` | Risiko schlechter als die zuletzt gewarnte Stufe — oder nach `high` 3 Prüfungen in Folge besser („looks better now“) |
 
 Gegen Fehlalarme (nach Code-Review):
@@ -207,6 +207,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | Review der Kalibrierung: Rug-Alarm erst, wenn die nächste Prüfung ihn bestätigt (`rugSuspect`; neue Pools werden manchmal Minuten später gelistet — kein Fehlalarm bei Umzug). Rug-Alarm auch dann, wenn der leergeräumte Pool nicht mehr Haupt-Pool ist (neues Snapshot-Feld `poolsLiquidityUsd`, opak, alte Snapshots gehen weiter); kein Alarm, wenn das Geld nur in einen neuen Pool umzieht. Haupt-Pool: gehandelte Pools zuerst. App: keine Änderung nötig. |
 | 10.12.2026 | Finale Kalibrierung: Haupt-Pool = Pool gegen SOL/USDC/USDT mit dem meisten glaubwürdigen Geld (nicht der umsatzstärkste — Fake-Crash bei SEND). ≥ 90 % bei den Top 10 ist immer kritisch (auch bei „verified“ — LIBRA ist verified). „Etabliert“ braucht zusätzlich ≥ $25k Tagesvolumen. |
 | 10.12.2026 | Abschluss-Review 2: Trending-Radar bewertet wieder mit allen Pools (stimmt mit Detailseite überein), dafür 10 statt 15 Einträge (Analyst). Etablierte Tokens: aktive Mint-/Freeze-Rechte = gelb statt rot. Barks: kein „schlechter“-Bellen, wenn nur Daten fehlen. Globales Limit nur für gültige Anfragen (150/Min). |
 | 10.12.2026 | Requests I + J: Score im Band des Urteils (high ≤ 44, medium ≤ 74); kein „low“ für ungelistete Tokens < 7 Tage oder bei ≥ 3 Warnungen. |

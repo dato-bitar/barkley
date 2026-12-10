@@ -82,7 +82,16 @@ async function lookupOnce(options: ReaderOptions, mint: string): Promise<Attempt
       console.error('solana rpc error', body.error.message, mint)
       return { value: null, retry: true }
     }
-    return { value: parseAuthorities(body), retry: false }
+    const value = parseAuthorities(body)
+    if (!value) {
+      const account = body.result?.value
+      console.error(
+        'solana rpc unexpected answer',
+        mint,
+        account ? `${account.owner}:${account.data?.parsed?.type}` : 'no account',
+      )
+    }
+    return { value, retry: false }
   } catch (error: unknown) {
     console.error('solana rpc failed', error instanceof Error ? error.message : String(error), mint)
     return { value: null, retry: true }

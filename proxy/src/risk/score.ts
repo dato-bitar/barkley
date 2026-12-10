@@ -46,6 +46,7 @@ function otherSide(pool: PoolAttributes, address: string): string | null | undef
   return pool.base_token_address === address ? pool.quote_token_address : pool.base_token_address
 }
 
+const isTrusted = (pool: PoolAttributes, address: string): boolean => TRUSTED_QUOTES.has(otherSide(pool, address) ?? '')
 const volumeOf = (pool: PoolAttributes): number => toNumber(pool.volume_usd?.h24) ?? 0
 const isTraded = (pool: PoolAttributes): boolean => volumeOf(pool) > 0
 // A pool counts for at most this multiple of its daily volume. Legit quiet pools sit far below it (STEP: 24k reserve,
@@ -58,19 +59,20 @@ function credibleReserve(pool: PoolAttributes): number | null {
 }
 
 /**
- * The main pool (price, 24h change, chart, alerts): pools against SOL/USDC/USDT first — pools against made-up tokens
- * report fake billions (USDC) — then the most credible money. Not the busiest pool: a $15 pool with the most trades
- * showed SEND "-88.7 %" while its real $10k pool was flat (final calibration). Ties: more volume wins.
+ * The main pool (price, 24h change, chart, alerts): traded pools first (a dead pool shows a stale price), then pools
+ * against SOL/USDC/USDT — pools against made-up tokens report fake billions (USDC) — then the most credible money.
+ * Not the busiest pool: a $15 pool with the most trades showed SEND "-88.7 %" while its real $10k pool was flat
+ * (final calibration). Ties: more volume, then the address, so the pick never depends on the API's order.
  */
 function pickTopPool(pools: readonly PoolAttributes[], address: string): PoolAttributes | null {
   const rank = (p: PoolAttributes) =>
-    [TRUSTED_QUOTES.has(otherSide(p, address) ?? '') ? 1 : 0, credibleReserve(p) ?? -1, volumeOf(p)] as const
+    [isTraded(p) ? 1 : 0, isTrusted(p, address) ? 1 : 0, credibleReserve(p) ?? -1, volumeOf(p)] as const
   return pools.reduce<PoolAttributes | null>((best, pool) => {
     if (!best) return pool
     const a = rank(pool)
     const b = rank(best)
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return (a[i] ?? 0) > (b[i] ?? 0) ? pool : best
-    return best
+    return pool.address < best.address ? pool : best
   }, null)
 }
 
@@ -91,7 +93,7 @@ function sumOf(values: readonly (number | null)[]): number | null {
 export function tradableLiquidity(pools: readonly PoolAttributes[], address: string): number | null {
   if (pools.length === 0) return null
   const traded = pools.filter(isTraded)
-  const tradedTrusted = traded.filter((p) => TRUSTED_QUOTES.has(otherSide(p, address) ?? ''))
+  const tradedTrusted = traded.filter((p) => isTrusted(p, address))
   if (tradedTrusted.length > 0) return sumOf(tradedTrusted.map(credibleReserve))
   const busiest = pickTopPool(traded, address)
   if (busiest) return credibleReserve(busiest)
@@ -99,12 +101,21 @@ export function tradableLiquidity(pools: readonly PoolAttributes[], address: str
   return pools.some((p) => toNumber(p.reserve_in_usd) !== null) ? 0 : null
 }
 
+/**
+ * Raw reserves of all pools against SOL/USDC/USDT, traded or not. For Barks only: stable between checks (no volume cap),
+ * so a drop means money really left. Pools against made-up tokens are excluded, so fake billions cannot hide a drain.
+ */
+export function trustedPoolsReserve(pools: readonly PoolAttributes[], address: string): number | null {
+  return sumOf(pools.filter((p) => isTrusted(p, address)).map((p) => toNumber(p.reserve_in_usd)))
+}
+
 /** Big, old, listed tokens: concentrated holders are usually exchanges and treasuries, not insiders. */
 function isEstablished(info: TokenInfoAttributes, pools: readonly PoolAttributes[], now: Date): boolean {
   const since = oldestCreatedAt(pools)
   const ageDays = since ? (now.getTime() - Date.parse(since)) / DAY_MS : 0
   const liquidity = tradableLiquidity(pools, info.address) ?? 0
-  const volume = pools.reduce((max, p) => Math.max(max, volumeOf(p)), 0)
+  // Only trading against SOL/USDC/USDT counts: wash trades in a pool against a made-up token are free to fake.
+  const volume = pools.filter((p) => isTrusted(p, info.address)).reduce((max, p) => Math.max(max, volumeOf(p)), 0)
   return (
     !!info.coingecko_coin_id &&
     ageDays >= ESTABLISHED_MIN_DAYS &&

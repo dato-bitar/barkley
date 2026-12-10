@@ -24,3 +24,16 @@ Results per run: `results-run1.md`, `results-run2.md`, `results-run3.md` (= `res
    relabel instead of bending the engine.
 4. New frontend request **H** (docs/API-REQUESTS.md): `headline` field, one sentence ≤ 70 chars with the 1–2 main reasons.
 5. Then: deploy, `npm run smoke`, independent final review, request E once the Analyst key exists.
+
+## Final run (10.12., production, after the final review)
+The open points above are done: RPC fixed (PublicNode, correct Token-2022 id, only positive answers cached), MOBILE
+accepted as red, QUANT relabelled, headline shipped. Findings of the final run and what changed:
+- **SEND** showed "-88.7 % in 24h" from a $15 pool with the most trades while its real $10k pool was flat → the main
+  pool is now the SOL/USDC/USDT pool with the most credible money, not the busiest one.
+- **LIBRA** went green again: its stale pools traded a few dollars, which made it "established" → established now
+  also needs ≥ $25k daily volume, and 90 %+ in the top 10 wallets is always a critical red flag (LIBRA: 98.8 %, and it
+  is marked "verified" on GeckoTerminal — verified is not safe).
+- **MELANIA (90 %), SLERF (95 %)** are now red because of that rule. Accepted: ten wallets can crash these at any time.
+- The calibration's symbol search had picked a different "LIBRA" (libra-4) → the rugged one is pinned by address.
+- **USDS** stayed yellow: PublicNode answered Cloudflare with 429 under the calibration's load, so its rights stayed
+  unknown (honest, never green by mistake). For reliable answers set a private RPC: `npx wrangler secret put SOLANA_RPC_URL`.

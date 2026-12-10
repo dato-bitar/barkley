@@ -10,12 +10,56 @@ const PAUSE_REPORT_MS = 6_000
 
 // Expectation per group: which verdicts count as correct.
 const GROUPS = {
-  established: { expect: ['low', 'medium'], symbols: [
-    'JUP', 'BONK', 'WIF', 'PYTH', 'RAY', 'JTO', 'ORCA', 'RENDER', 'HNT', 'W', 'POPCAT', 'MEW', 'BOME', 'PENGU',
-    'FARTCOIN', 'GRASS', 'DRIFT', 'TNSR', 'KMNO', 'MOBILE', 'SAMO', 'MNDE', 'MSOL', 'JITOSOL', 'GIGA', 'MOODENG',
-    'PNUT', 'AI16Z', 'GOAT', 'ZEUS', 'CLOUD', 'SEND', 'NOS', 'SHDW', 'STEP', 'ATLAS', 'POLIS', 'TRUMP', 'MELANIA',
-    'CHILLGUY', 'SLERF', 'MYRO', 'WEN', 'PONKE', 'GME',
-  ] },
+  established: {
+    expect: ['low', 'medium'],
+    symbols: [
+      'JUP',
+      'BONK',
+      'WIF',
+      'PYTH',
+      'RAY',
+      'JTO',
+      'ORCA',
+      'RENDER',
+      'HNT',
+      'W',
+      'POPCAT',
+      'MEW',
+      'BOME',
+      'PENGU',
+      'FARTCOIN',
+      'GRASS',
+      'DRIFT',
+      'TNSR',
+      'KMNO',
+      'MOBILE',
+      'SAMO',
+      'MNDE',
+      'MSOL',
+      'JITOSOL',
+      'GIGA',
+      'MOODENG',
+      'PNUT',
+      'AI16Z',
+      'GOAT',
+      'ZEUS',
+      'CLOUD',
+      'SEND',
+      'NOS',
+      'SHDW',
+      'STEP',
+      'ATLAS',
+      'POLIS',
+      'TRUMP',
+      'MELANIA',
+      'CHILLGUY',
+      'SLERF',
+      'MYRO',
+      'WEN',
+      'PONKE',
+      'GME',
+    ],
+  },
   stable: { expect: ['low'], symbols: ['USDC', 'USDT', 'PYUSD', 'EURC', 'USDS'] },
   // QUANT was removed: rugged in 2024 but trades normally today (no red flag) — the expectation was outdated, not the engine.
   rug: { expect: ['high', 'medium'], symbols: ['LIBRA', 'HAWK'] },
@@ -23,7 +67,14 @@ const GROUPS = {
 const NEW_TOKENS_EXPECT = ['high', 'medium']
 // Accepted exceptions after manual review. MOBILE: only ~$5.5k in actively traded SOL/USDC pools (deep pools had zero
 // trades in 24 h; most trading is on exchanges) — "high" is honest for someone buying on Solana.
-const EXPECT_OVERRIDES = { MOBILE: ['low', 'medium', 'high'] }
+// MELANIA (90 %) and SLERF (95 %): ten wallets own nearly everything — red is the honest verdict (final calibration).
+const EXPECT_OVERRIDES = {
+  MOBILE: ['low', 'medium', 'high'],
+  MELANIA: ['medium', 'high'],
+  SLERF: ['medium', 'high'],
+}
+// Symbols that more than one listed token uses: search found "libra-4" instead of the rugged LIBRA (final calibration).
+const PINNED = { LIBRA: 'Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU' }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -38,6 +89,7 @@ async function api(path) {
 }
 
 async function resolveSymbol(symbol) {
+  if (PINNED[symbol]) return { address: PINNED[symbol] }
   const { body } = await api(`/v1/search?q=${encodeURIComponent(symbol)}`)
   const hits = body?.data ?? []
   const exact = hits.find((h) => h.listedOnCoinGecko && h.symbol?.toUpperCase() === symbol.toUpperCase())
@@ -69,22 +121,31 @@ async function main() {
   const results = []
   for (const target of targets) {
     const { status, body } = await api(`/v1/token/${target.address}`)
-    const row = body?.success ? { ...target, ...summarize(body.data), impersonates: body.data.impersonates?.symbol ?? null }
+    const row = body?.success
+      ? { ...target, ...summarize(body.data), impersonates: body.data.impersonates?.symbol ?? null }
       : { ...target, risk: `error ${status}`, score: null, bad: [], warn: [], unknown: [] }
     row.ok = target.expect.includes(row.risk)
     results.push(row)
-    console.log(`${row.ok ? 'ok ' : 'XX '} ${target.group.padEnd(11)} ${target.symbol.padEnd(10)} ${String(row.risk).padEnd(7)} ${String(row.score ?? '').padStart(3)}  bad[${row.bad.join(', ')}]`)
+    console.log(
+      `${row.ok ? 'ok ' : 'XX '} ${target.group.padEnd(11)} ${target.symbol.padEnd(10)} ${String(row.risk).padEnd(7)} ${String(row.score ?? '').padStart(3)}  bad[${row.bad.join(', ')}]`,
+    )
     await sleep(PAUSE_REPORT_MS)
   }
 
   mkdirSync('calibration', { recursive: true })
-  writeFileSync('calibration/results.json', JSON.stringify({ base: BASE, at: new Date().toISOString(), results }, null, 2))
+  writeFileSync(
+    'calibration/results.json',
+    JSON.stringify({ base: BASE, at: new Date().toISOString(), results }, null, 2),
+  )
   const lines = [
     `# Calibration ${new Date().toISOString().slice(0, 16)} — ${results.filter((r) => r.ok).length}/${results.length} as expected`,
     '',
     '| ok | group | symbol | verdict | score | red flags | warnings | unknown |',
     '|---|---|---|---|---|---|---|---|',
-    ...results.map((r) => `| ${r.ok ? '✅' : '❌'} | ${r.group} | ${r.symbol} | ${r.risk} | ${r.score ?? ''} | ${r.bad.join(', ')} | ${r.warn.join(', ')} | ${r.unknown.join(', ')} |`),
+    ...results.map(
+      (r) =>
+        `| ${r.ok ? '✅' : '❌'} | ${r.group} | ${r.symbol} | ${r.risk} | ${r.score ?? ''} | ${r.bad.join(', ')} | ${r.warn.join(', ')} | ${r.unknown.join(', ')} |`,
+    ),
   ]
   writeFileSync('calibration/results.md', `${lines.join('\n')}\n`)
   console.log(`\n${results.filter((r) => r.ok).length}/${results.length} as expected → calibration/results.md`)

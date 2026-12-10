@@ -7,9 +7,10 @@ compatibility_date = "2026-11-01"
 CG_PLAN = "pro"
 # The hackathon Analyst key expires on 31.12.2026. Before that: create a free Demo key, `npx wrangler secret put CG_API_KEY`,
 # set CG_PLAN = "demo" and deploy — otherwise every request fails with 502 from 01.01.2027.
-# Solana RPC for reading mint/freeze authorities. The public api.mainnet-beta endpoint answers Cloudflare Workers with
-# 403, so we use PublicNode (free, no key). Replace with a private RPC (e.g. Helius) for production traffic.
-SOLANA_RPC_URL = "https://solana-rpc.publicnode.com"
+# Solana RPC for reading mint/freeze authorities: PublicNode by default (free, no key; api.mainnet-beta answers Workers
+# with 403). PublicNode rate-limits Cloudflare's shared IPs under load (seen 10.12.: 429), so for reliable answers set a
+# private RPC as a secret — it contains a key and must not live here:
+#   npx wrangler secret put SOLANA_RPC_URL   (e.g. https://mainnet.helius-rpc.com/?api-key=…, free plan is enough)
 
 # 60 requests per minute per IP.
 [[ratelimits]]

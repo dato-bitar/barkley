@@ -5,6 +5,16 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 
 ---
 
+## 12. Abschluss-Review & Kalibrierung (10.12.): nur zur Info, keine Pflicht-Änderung
+- Status: offen (nur prüfen)
+- **Barks:** Snapshot hat neue Felder `poolsLiquidityUsd`, `rugSuspect`. Die App speichert ihn ohnehin unverändert →
+  nichts zu tun. Ein `rug_alert` kommt jetzt erst bei der **zweiten** Prüfung, die den Abfluss bestätigt (gegen
+  Fehlalarme beim Pool-Umzug). Falls irgendwo „sofort“ o. Ä. steht: anpassen.
+- **Trending-Radar** liefert mit Analyst-Key 10 statt 15 Einträge. Scores liegen immer im Band des Urteils
+  (hoch ≤ 44, mittel ≤ 74).
+- **Neue Begründungen**, die in der App auftauchen können: „The 10 largest wallets hold 9x %…“ (≥ 90 % ist jetzt
+  immer rot, auch bei „verified“), und bei großen Tokens Mint-/Freeze-Rechte als Gelb („Normal for stablecoins…“).
+
 ## 11. Sicherheits-Audit (10.12.): kleine Änderungen an den Daten
 - Status: offen (nur prüfen, ob die UI das verträgt)
 - `/v1/health` liefert nur noch `{ status: 'ok' }` — **kein `plan` mehr**. Falls die App `plan` liest: stattdessen

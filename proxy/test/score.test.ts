@@ -9,7 +9,13 @@ import freshInfo from './fixtures/fresh-info.json'
 const NOW = new Date('2026-12-09T20:00:00Z')
 
 const bonk = bonkInfo.data.attributes as TokenInfoAttributes
-const bonkPoolList = bonkPools.data.map((p) => p.attributes) as PoolAttributes[]
+// Like the client: the pool's sides come from its relationships, not from the attributes.
+const side = (id: string | undefined) => id?.replace(/^solana_/, '') ?? null
+const bonkPoolList = bonkPools.data.map((p) => ({
+  ...p.attributes,
+  base_token_address: side(p.relationships?.base_token?.data?.id),
+  quote_token_address: side(p.relationships?.quote_token?.data?.id),
+})) as PoolAttributes[]
 const [firstBonkPool] = bonkPoolList
 if (!firstBonkPool) throw new Error('bonk-pools.json fixture has no pools')
 const basePool: PoolAttributes = firstBonkPool
@@ -79,6 +85,20 @@ describe('liquidity from trusted pairs (calibration run 2, 09.12.2026)', () => {
     const report = buildReport(bonk, [tinyBusy, real], NOW)
     expect(report.market.topPoolAddress).toBe('real')
     expect(signal(report, 'price_crash').status).toBe('good')
+  })
+
+  it('never shows a dead SOL pool as the main pool when the token trades elsewhere (final review: LSTs)', () => {
+    const JITO = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn'
+    const deadSol = paired('dead', '5000', '0', bonk.address, SOL)
+    const busy = paired('busy', '3000000', '2000000', bonk.address, JITO)
+    expect(buildReport(bonk, [deadSol, busy], NOW).market.topPoolAddress).toBe('busy')
+  })
+
+  it('picks the same main pool whatever order the API lists the pools in', () => {
+    const a = paired('aaa', '1000', '10', bonk.address, SOL)
+    const b = paired('bbb', '1000', '10', bonk.address, SOL)
+    expect(buildReport(bonk, [a, b], NOW).market.topPoolAddress).toBe('aaa')
+    expect(buildReport(bonk, [b, a], NOW).market.topPoolAddress).toBe('aaa')
   })
 
   it('prefers a pool against SOL/USDC/USDT over a pool against a made-up token, however big it looks', () => {
@@ -257,13 +277,21 @@ describe('critical signals', () => {
   })
 
   it('active mint authority on an unverified token forces high risk', () => {
-    const report = buildReport(token({ mint_authority: 'yes', gt_verified: false }), bonkPoolList, NOW)
+    const report = buildReport(
+      token({ mint_authority: 'yes', gt_verified: false, coingecko_coin_id: null }),
+      bonkPoolList,
+      NOW,
+    )
     expect(signal(report, 'mint_authority').status).toBe('bad')
     expect(report.risk).toBe('high')
   })
 
   it('active freeze authority on an unverified token forces high risk', () => {
-    const report = buildReport(token({ freeze_authority: 'yes', gt_verified: false }), bonkPoolList, NOW)
+    const report = buildReport(
+      token({ freeze_authority: 'yes', gt_verified: false, coingecko_coin_id: null }),
+      bonkPoolList,
+      NOW,
+    )
     expect(signal(report, 'freeze_authority').status).toBe('bad')
     expect(report.risk).toBe('high')
   })
@@ -296,7 +324,7 @@ describe('threshold signals', () => {
     ['80', 'bad'],
   ])('top-10 holders %s%% → %s', (pct, expected) => {
     const report = buildReport(
-      token({ holders: { count: 100, distribution_percentage: { top_10: pct } } }),
+      token({ coingecko_coin_id: null, holders: { count: 100, distribution_percentage: { top_10: pct } } }),
       bonkPoolList,
       NOW,
     )
@@ -369,6 +397,7 @@ describe('pool side (review fix)', () => {
   it('uses a base-side pool for price change even if a quote-side pool is deeper', () => {
     const deepQuote = pool({
       base_token_address: SOL,
+      quote_token_address: bonk.address,
       reserve_in_usd: '9000000',
       price_change_percentage: { h24: '-60' },
     })
@@ -379,7 +408,7 @@ describe('pool side (review fix)', () => {
     })
     const report = buildReport(bonk, [deepQuote, baseSide], NOW)
     expect(signal(report, 'price_crash').status).toBe('good')
-    expect(report.market.liquidityUsd).toBe(9_000_000)
+    expect(report.market.liquidityUsd).toBe(9_200_000) // both pools trade against SOL: summed
   })
 
   it('reports liquidity as unknown (not "no pool") when pools exist without reserve data', () => {

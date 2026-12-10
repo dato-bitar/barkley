@@ -86,9 +86,8 @@ export function topHoldersSignal(info: TokenInfoAttributes, established = false)
   const pct = toNumber(info.holders?.distribution_percentage?.top_10)
   if (pct === null) return make(base, 'unknown', null, 'No holder data yet for this token.')
   const value = formatPct(pct)
-  // 90 %+ in ten wallets: the token is effectively owned by a few people. No established token in calibration came
-  // close (max 84 %, PYUSD), rugged LIBRA sits at 98.8 %. No exception for "verified": GeckoTerminal verifies submitted
-  // project info, not honesty — LIBRA is marked verified.
+  // 90 %+ in ten wallets: the token is effectively owned by a few people (rugged LIBRA 98.8 %, MELANIA 90 %, SLERF 95 %).
+  // No exception for "verified" or "established": GeckoTerminal verifies submitted project info, not honesty.
   if (pct >= EXTREME_CONCENTRATION_PCT) {
     const detail = `The 10 largest wallets hold ${value}. A few people own almost everything and can crash the price.`
     return make({ ...base, critical: true }, 'bad', value, detail)

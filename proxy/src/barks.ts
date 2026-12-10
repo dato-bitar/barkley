@@ -11,7 +11,8 @@ import {
 } from './barks-rules'
 import type { CoinGeckoClient } from './coingecko/client'
 import { loadReport } from './handlers'
-import { hasEnoughData } from './risk/score'
+import { toNumber } from './risk/format'
+import { hasEnoughData, trustedPoolsReserve } from './risk/score'
 import { fail, isSolanaAddress, mapWithLimit, ok } from './http'
 import type { RiskLevel } from './risk/types'
 import { cleanText, MAX_SYMBOL } from './risk/untrusted'
@@ -57,7 +58,7 @@ function isRisk(value: unknown): value is RiskLevel {
 
 function optionalNumber(value: unknown): number | null | undefined {
   if (value === null || value === undefined) return null
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
 /** Validates one untrusted snapshot entry. Older entries without the newer fields are upgraded. */
@@ -69,7 +70,10 @@ function parseEntry(value: unknown): SnapshotEntry | null {
   const poolAddress = raw.poolAddress === undefined || raw.poolAddress === null ? null : raw.poolAddress
   const alertedRisk = raw.alertedRisk === undefined || raw.alertedRisk === null ? risk : raw.alertedRisk
   const calmChecks = raw.calmChecks === undefined ? 0 : raw.calmChecks
-  if (risk === undefined || liquidityUsd === undefined) return null
+  const poolsLiquidityUsd = optionalNumber(raw.poolsLiquidityUsd)
+  const rugSuspect = raw.rugSuspect === undefined ? false : raw.rugSuspect
+  if (risk === undefined || liquidityUsd === undefined || poolsLiquidityUsd === undefined) return null
+  if (typeof rugSuspect !== 'boolean') return null
   if (poolAddress !== null && !isSolanaAddress(poolAddress)) return null
   if (alertedRisk !== null && !isRisk(alertedRisk)) return null
   if (
@@ -81,7 +85,16 @@ function parseEntry(value: unknown): SnapshotEntry | null {
     return null
   }
   const symbol = typeof raw.symbol === 'string' ? cleanText(raw.symbol, MAX_SYMBOL) : null
-  return { risk, liquidityUsd, poolAddress, symbol, alertedRisk: alertedRisk ?? null, calmChecks }
+  return {
+    risk,
+    liquidityUsd,
+    poolAddress,
+    symbol,
+    alertedRisk: alertedRisk ?? null,
+    calmChecks,
+    poolsLiquidityUsd,
+    rugSuspect,
+  }
 }
 
 function parseSnapshot(value: unknown, maxEntries: number): Snapshot | null | string {
@@ -127,7 +140,13 @@ export async function handleBarks(
     return fail(429, 'Slow down a little and try again in a minute.')
   const results = await mapWithLimit(parsed.mints, CONCURRENCY, async (mint) => {
     try {
-      const report = await loadReport(client, mint, now)
+      // Same request as inside loadReport: shared in flight and cached, so no extra upstream call.
+      const [report, pools] = await Promise.all([loadReport(client, mint, now), client.tokenPools(mint)])
+      const previousPool = parsed.previous?.[mint]?.poolAddress
+      const tracked =
+        previousPool && previousPool !== report.market.topPoolAddress
+          ? pools.find((p) => p.address === previousPool)
+          : undefined
       const observation: Observation = {
         risk: report.risk,
         // The main pool's own reserve, not the multi-pool sum: a second pool going quiet must not look like a rug.
@@ -135,6 +154,8 @@ export async function handleBarks(
         poolAddress: report.market.topPoolAddress,
         symbol: report.symbol,
         confident: hasEnoughData(report.signals),
+        poolsLiquidityUsd: trustedPoolsReserve(pools, mint),
+        previousPoolLiquidityUsd: tracked ? toNumber(tracked.reserve_in_usd) : undefined,
       }
       return { mint, observation }
     } catch (error: unknown) {

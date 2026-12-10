@@ -31,11 +31,19 @@ const entry = (
   ...seen(risk, liquidityUsd),
   alertedRisk: risk,
   calmChecks: 0,
+  poolsLiquidityUsd: null,
+  rugSuspect: false,
   ...extra,
 })
 
 const kinds = (previous: Snapshot | null, now: Observation, wallet = false) =>
   computeBarks(previous, { [BONK]: now }, new Set(wallet ? [BONK] : []), NOW).barks.map((b) => b.kind)
+
+/** A rug is only reported once the next check confirms it: barks of the first and of the second check. */
+const twoChecks = (previous: Snapshot, now: Observation, later: Observation = now) => {
+  const first = computeBarks(previous, { [BONK]: now }, new Set(), NOW)
+  return [first.barks.map((b) => b.kind), kinds(first.snapshot, later)]
+}
 
 describe('computeBarks', () => {
   it('stays quiet on the very first check (baseline)', () => {
@@ -96,17 +104,50 @@ describe('computeBarks', () => {
   it('keeps the snapshot to its documented fields', () => {
     const { snapshot } = computeBarks({}, { [BONK]: { ...seen('low', 1), confident: true } }, new Set(), NOW)
     expect(Object.keys(snapshot[BONK] ?? {}).sort()).toEqual(
-      ['alertedRisk', 'calmChecks', 'liquidityUsd', 'poolAddress', 'risk', 'symbol'].sort(),
+      [
+        'alertedRisk',
+        'calmChecks',
+        'liquidityUsd',
+        'poolAddress',
+        'poolsLiquidityUsd',
+        'risk',
+        'rugSuspect',
+        'symbol',
+      ].sort(),
     )
   })
 
+  it('still barks when the drained pool stops being the main pool (final review: missed rug)', () => {
+    const before = entry('medium', 100_000, { poolsLiquidityUsd: 140_000 })
+    const now = { ...seen('medium', 40_000, OTHER_POOL), previousPoolLiquidityUsd: 30_000, poolsLiquidityUsd: 70_000 }
+    expect(twoChecks({ [BONK]: before }, now)).toEqual([[], ['rug_alert']])
+  })
+
+  it('does not cry rug when a migrated pool shows up one check late (second review: indexing delay)', () => {
+    const before = entry('medium', 30_000, { poolsLiquidityUsd: 30_000 })
+    const drainedOnly = { ...seen('medium', 0), poolsLiquidityUsd: 0 }
+    const newPoolListed = {
+      ...seen('medium', 29_000, OTHER_POOL),
+      previousPoolLiquidityUsd: 0,
+      poolsLiquidityUsd: 29_000,
+    }
+    expect(twoChecks({ [BONK]: before }, drainedOnly, newPoolListed)).toEqual([[], []])
+  })
+
+  it('stays quiet when the money only moved to a new pool (pump.fun → Raydium migration)', () => {
+    const before = entry('medium', 100_000, { poolsLiquidityUsd: 100_000 })
+    const now = { ...seen('medium', 98_000, OTHER_POOL), previousPoolLiquidityUsd: 0, poolsLiquidityUsd: 98_000 }
+    expect(kinds({ [BONK]: before }, now)).toEqual([])
+  })
+
   it('raises a rug alert when the same pool loses half its liquidity, and only then', () => {
-    expect(kinds({ [BONK]: entry('medium', 100_000) }, seen('medium', 40_000))).toEqual(['rug_alert'])
-    expect(kinds({ [BONK]: entry('medium', 100_000) }, seen('medium', 60_000))).toEqual([])
+    expect(twoChecks({ [BONK]: entry('medium', 100_000) }, seen('medium', 40_000))).toEqual([[], ['rug_alert']])
+    expect(twoChecks({ [BONK]: entry('medium', 100_000) }, seen('medium', 60_000))).toEqual([[], []])
   })
 
   it('sends one alert per event: no extra verdict bark next to a rug (review fix)', () => {
-    expect(kinds({ [BONK]: entry('low', 100_000) }, seen('high', 10_000))).toEqual(['rug_alert'])
+    // The worse verdict waits for the confirmation too, then the rug alert alone explains it.
+    expect(twoChecks({ [BONK]: entry('low', 100_000) }, seen('high', 10_000))).toEqual([[], ['rug_alert']])
   })
 
   it('does not fake a rug when the main pool switches (review fix)', () => {
@@ -138,6 +179,13 @@ describe('computeBarks', () => {
 })
 
 describe('parseBarksBody', () => {
+  it('rejects negative amounts and a non-boolean rug flag in the snapshot (second review)', () => {
+    for (const bad of [{ poolsLiquidityUsd: -1 }, { liquidityUsd: -5 }, { rugSuspect: 'yes' }]) {
+      const previous = { [BONK]: { ...entry('low', 100), ...bad } }
+      expect(typeof parseBarksBody({ mints: [BONK], previous }, 8)).toBe('string')
+    }
+  })
+
   it('accepts a valid body, including old snapshot entries without the newer fields', () => {
     const old = { risk: 'low', liquidityUsd: 1, symbol: 'BONK' }
     const parsed = parseBarksBody({ mints: [BONK], holdings: [BONK], previous: { [BONK]: old } }, 8)
@@ -206,6 +254,21 @@ describe('handleBarks', () => {
     const entry = ((await response.json()) as Body).data.snapshot[BONK]
     const main = bonkPools.data.find((p) => p.attributes.address === entry?.poolAddress)
     expect(entry?.liquidityUsd).toBe(Number(main?.attributes.reserve_in_usd))
+  })
+
+  it('follows the previous main pool after a switch and spots its drain (final review)', async () => {
+    const drained = 'AtcGozT6i1GR3wJAjVwRwmt7qbHqZrBUqKs2DcMAKoVe' // $30.7k today
+    const before = entry('medium', 200_000, { poolAddress: drained, poolsLiquidityUsd: 600_000 })
+    const first = (await (
+      await handleBarks(client(), { mints: [BONK], previous: { [BONK]: before } }, NOW, 8)
+    ).json()) as Body
+    expect(first.data.barks).toEqual([])
+    expect(first.data.snapshot[BONK]).toMatchObject({ rugSuspect: true, poolAddress: drained, liquidityUsd: 200_000 })
+    const second = (await (
+      await handleBarks(client(), { mints: [BONK], previous: first.data.snapshot }, NOW, 8)
+    ).json()) as Body
+    expect(second.data.barks.map((b) => b.kind)).toEqual(['rug_alert'])
+    expect(second.data.snapshot[BONK]?.poolsLiquidityUsd).toBeCloseTo(400_735, 0)
   })
 
   it('validates the body', async () => {

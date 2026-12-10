@@ -96,7 +96,11 @@ const checks = [
     async () => {
       const r = await api(`/v1/token/${BONK}/holders`)
       const d = r.body?.data
-      return [r.status === 200 && d?.top?.length === 10, `top ${d?.top?.length}, count ${d?.count}, history ${d?.history?.length}`, r.ms]
+      return [
+        r.status === 200 && d?.top?.length === 10,
+        `top ${d?.top?.length}, count ${d?.count}, history ${d?.history?.length}`,
+        r.ms,
+      ]
     },
   ],
   [

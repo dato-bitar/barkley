@@ -20,6 +20,10 @@ export interface SnapshotEntry {
   alertedRisk: RiskLevel | null
   /** Consecutive checks below `alertedRisk`. */
   calmChecks: number
+  /** Raw reserves of all pools against SOL/USDC/USDT: tells a drained pool apart from money moving to a new pool. */
+  poolsLiquidityUsd: number | null
+  /** The last check looked like a rug; the next one must confirm it before we bark (pools get indexed late). */
+  rugSuspect: boolean
 }
 
 export type Snapshot = Record<string, SnapshotEntry>
@@ -31,6 +35,9 @@ export interface Observation {
   symbol: string | null
   /** False when the verdict rests on too little data; such a verdict never triggers a "got worse" bark. */
   confident?: boolean
+  poolsLiquidityUsd?: number | null
+  /** Today's reserve of the snapshot's pool when the main pool changed and that pool still exists. */
+  previousPoolLiquidityUsd?: number | null
 }
 
 export type BarkKind = 'new_token' | 'rug_alert' | 'verdict_change'
@@ -57,6 +64,8 @@ export const PLACEHOLDER: SnapshotEntry = {
   symbol: null,
   alertedRisk: null,
   calmChecks: 0,
+  poolsLiquidityUsd: null,
+  rugSuspect: false,
 }
 
 export interface StepInput {
@@ -87,14 +96,34 @@ function makeBark(kind: BarkKind, id: string, mint: string, title: string, body:
 
 function fresh(now: Observation): SnapshotEntry {
   const { risk, liquidityUsd, poolAddress, symbol } = now
-  return { risk, liquidityUsd, poolAddress, symbol, alertedRisk: risk, calmChecks: 0 }
+  return {
+    risk,
+    liquidityUsd,
+    poolAddress,
+    symbol,
+    alertedRisk: risk,
+    calmChecks: 0,
+    poolsLiquidityUsd: pools(now),
+    rugSuspect: false,
+  }
 }
 
-/** Same pool, both values known, a real pool before, and at least half of it gone. */
+const pools = (now: Observation): number | null => now.poolsLiquidityUsd ?? null
+
+/**
+ * A real pool before, at least half of it gone. Judged on the snapshot's pool even when another pool became the main
+ * one (draining a pool demotes it). Then the money must also be gone overall: if most of it shows up in other pools,
+ * the token only migrated (pump.fun → Raydium), which is not a rug.
+ */
 function isRug(before: SnapshotEntry, now: Observation): boolean {
-  if (!before.poolAddress || before.poolAddress !== now.poolAddress) return false
-  if (before.liquidityUsd === null || before.liquidityUsd < RUG_MIN_LIQUIDITY_USD) return false
-  return now.liquidityUsd !== null && now.liquidityUsd <= before.liquidityUsd * RUG_DROP_RATIO
+  if (!before.poolAddress || before.liquidityUsd === null || before.liquidityUsd < RUG_MIN_LIQUIDITY_USD) return false
+  const samePool = before.poolAddress === now.poolAddress
+  const poolNow = samePool ? now.liquidityUsd : now.previousPoolLiquidityUsd
+  if (poolNow === null || poolNow === undefined || poolNow > before.liquidityUsd * RUG_DROP_RATIO) return false
+  if (samePool) return true
+  const totalNow = pools(now)
+  if (before.poolsLiquidityUsd === null || totalNow === null) return false
+  return before.poolsLiquidityUsd - totalNow >= (before.liquidityUsd - poolNow) * RUG_DROP_RATIO
 }
 
 function firstSighting({ mint, now, firstRun, inWallet, at }: StepInput): StepResult {
@@ -117,6 +146,9 @@ export function step(input: StepInput): StepResult {
   const name = now.symbol ?? before.symbol ?? 'A token'
   const barks: Bark[] = []
   const rug = isRug(before, now)
+  // First sighting of a drain: hold everything (baseline, verdict) and look again next time. A migrated token's new
+  // pool can be listed minutes late, and a false "rug pull!" costs more trust than an alert one check later.
+  if (rug && !before.rugSuspect) return { entry: { ...before, rugSuspect: true }, barks: [] }
   if (rug) {
     const body = 'More than half of the trading pool is gone. This can be a rug pull.'
     const id = `${before.poolAddress}:${Math.round(before.liquidityUsd ?? 0)}`
@@ -169,6 +201,8 @@ export function step(input: StepInput): StepResult {
       symbol: now.symbol ?? before.symbol,
       alertedRisk,
       calmChecks,
+      poolsLiquidityUsd: pools(now) ?? before.poolsLiquidityUsd,
+      rugSuspect: false,
     },
     barks,
   }

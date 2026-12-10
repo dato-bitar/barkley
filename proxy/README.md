@@ -22,8 +22,10 @@ Every verdict is built from CoinGecko onchain data (network `solana`). Nothing i
 
 **Solana onchain:** when CoinGecko has no mint/freeze authority data (common for Token-2022 mints such as PYUSD),
 the proxy reads it straight from the mint account via Solana JSON-RPC (`getAccountInfo`, `jsonParsed`).
-The public `api.mainnet-beta.solana.com` endpoint answers Cloudflare Workers with 403, so `SOLANA_RPC_URL` points to
-PublicNode (free, no key); one retry covers its occasional hiccups. Use a private RPC for real production traffic.
+The public `api.mainnet-beta.solana.com` endpoint answers Cloudflare Workers with 403, so the default is
+PublicNode (free, no key); one retry covers its occasional hiccups. PublicNode rate-limits Cloudflare's shared IPs under
+load (429), so set a private RPC as a secret for reliable answers: `npx wrangler secret put SOLANA_RPC_URL` (Helius free plan).
+If the lookup fails, the rights stay "unknown" — never green by mistake.
 
 ## How the verdict works
 
