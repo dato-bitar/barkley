@@ -85,6 +85,6 @@ const styles = StyleSheet.create({
   body: { gap: space.section, paddingHorizontal: space.page, paddingTop: space.section },
   head: { gap: space.xs, marginTop: space.md },
   page: { backgroundColor: color.paper },
-  star: { alignItems: 'center', height: 44, justifyContent: 'center', width: 36 },
+  star: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
   trailing: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
 })

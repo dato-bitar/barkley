@@ -97,11 +97,14 @@ export function WhySection({ report }: { report: RiskReport }) {
           <SignalRow key={signal.id} signal={signal} />
         ))}
       </Rows>
-      <Button
-        label={all ? 'Show fewer' : `See all ${report.signals.length} checks`}
-        onPress={() => setAll(!all)}
-        variant="text"
-      />
+      {/* Only offer more when there is more to see. */}
+      {all || sorted.length > shown.length ? (
+        <Button
+          label={all ? 'Show fewer' : `See all ${report.signals.length} checks`}
+          onPress={() => setAll(!all)}
+          variant="text"
+        />
+      ) : null}
     </View>
   )
 }
@@ -217,7 +220,8 @@ export function MarketSection({ report }: { report: RiskReport }) {
           />
         </View>
       ) : null}
-      <Chart mint={report.address} pool={m.topPoolAddress} />
+      {/* Without a trading pool there is no price history to draw. */}
+      {m.topPoolAddress ? <Chart mint={report.address} pool={m.topPoolAddress} /> : null}
     </View>
   )
 }

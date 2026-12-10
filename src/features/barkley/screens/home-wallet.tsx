@@ -51,7 +51,8 @@ function Alerts({ heldMints, reports }: { heldMints: string[]; reports: Map<stri
     <Rows>
       {alerts.map((item) => {
         const report = reports.get(item.mint)
-        const risk = report?.risk ?? 'high'
+        // No report means no verdict: the warning speaks for itself, no invented pill.
+        const risk = report?.risk ?? null
         return (
           <Row
             key={item.id}
@@ -62,8 +63,8 @@ function Alerts({ heldMints, reports }: { heldMints: string[]; reports: Map<stri
             }}
             subtitle={alertSubtitle(item)}
             title={report?.symbol ?? report?.name ?? shortAddress(item.mint)}
-            trailing={<VerdictPill level={risk} />}
-            trailingLabel={VERDICT[risk].label}
+            trailing={risk ? <VerdictPill level={risk} /> : undefined}
+            trailingLabel={risk ? VERDICT[risk].label : undefined}
           />
         )
       })}
@@ -97,7 +98,13 @@ function Holdings({ owner }: { owner: Address }) {
 
   const items = batch.data ?? []
   const counts = verdictCounts(items)
-  const headline = walletHeadline({ high: counts.high, medium: counts.medium, total: mints.length })
+  const headline = walletHeadline({
+    high: counts.high,
+    low: counts.low,
+    medium: counts.medium,
+    total: mints.length,
+    unknown: mints.length - counts.high - counts.medium - counts.low,
+  })
   const reports = new Map(items.flatMap((item) => (item.report ? [[item.mint, item.report] as const] : [])))
 
   return (

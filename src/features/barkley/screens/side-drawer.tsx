@@ -17,6 +17,7 @@ import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-pr
 
 const MAX_WIDTH = 320
 const SIDE_GAP = 72
+const COPIED_MS = 1800
 
 const PLACES: readonly { icon: IconName; label: string; to: string }[] = [
   { icon: 'star', label: 'Favorites', to: '/favorites' },
@@ -51,6 +52,11 @@ function Item({
 function Who({ address }: { address: Address }) {
   const skr = useGetPrimarySkrDomain(address)
   const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copied])
   const copy = async () => {
     try {
       await Clipboard.setStringAsync(address)
@@ -84,14 +90,20 @@ function Who({ address }: { address: Address }) {
 function Accounts({ onDone }: { onDone: () => void }) {
   const { account, accounts, connect, disconnect, store } = useMobileWallet()
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
+  /** One wallet round trip at a time: a second tap would open a second wallet session and fail. */
   const run = async (action: () => Promise<unknown>) => {
+    if (busy) return
+    setBusy(true)
     setError(null)
     try {
       await action()
       onDone()
     } catch (caught: unknown) {
       setError(walletConnectErrorText(caught))
+    } finally {
+      setBusy(false)
     }
   }
 

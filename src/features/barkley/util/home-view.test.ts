@@ -19,30 +19,38 @@ function bark(over: Partial<InboxBark> & Pick<Bark, 'id' | 'mint'>): InboxBark {
 }
 
 describe('walletHeadline', () => {
+  const counts = (high: number, medium: number, low: number, unknown: number) => ({
+    high,
+    low,
+    medium,
+    total: high + medium + low + unknown,
+    unknown,
+  })
+
   it('leads with the number of High risk tokens', () => {
-    expect(walletHeadline({ high: 2, medium: 1, total: 12 })).toEqual({
-      big: '2',
-      text: 'of your 12 tokens are High risk',
-    })
+    expect(walletHeadline(counts(2, 1, 6, 3))).toEqual({ big: '2', text: 'of your 12 tokens are High risk' })
   })
 
   it('speaks in the singular for one', () => {
-    expect(walletHeadline({ high: 1, medium: 0, total: 1 })).toEqual({ big: '1', text: 'of your 1 token is High risk' })
+    expect(walletHeadline(counts(1, 0, 0, 0))).toEqual({ big: '1', text: 'of your 1 token is High risk' })
   })
 
-  it('says all is fine only when nothing is High or Medium', () => {
-    expect(walletHeadline({ high: 0, medium: 0, total: 12 })).toEqual({
+  it('says all is fine only when every token has a Low verdict', () => {
+    expect(walletHeadline(counts(0, 0, 12, 0))).toEqual({ big: null, text: 'All 12 of your tokens look fine' })
+    expect(walletHeadline(counts(0, 3, 9, 0))).toEqual({ big: null, text: 'None of your 12 tokens is High risk' })
+  })
+
+  it('never calls tokens without data fine', () => {
+    expect(walletHeadline(counts(0, 0, 9, 3))).toEqual({
       big: null,
-      text: 'All 12 of your tokens look fine',
+      text: '9 of your 12 tokens look fine, 3 have no data',
     })
-    expect(walletHeadline({ high: 0, medium: 3, total: 12 })).toEqual({
-      big: null,
-      text: 'None of your 12 tokens is High risk',
-    })
+    expect(walletHeadline(counts(0, 0, 0, 5))).toEqual({ big: null, text: 'Barkley has no data on your 5 tokens yet' })
+    expect(walletHeadline(counts(0, 0, 0, 1))).toEqual({ big: null, text: 'Barkley has no data on your token yet' })
   })
 
   it('handles an empty wallet', () => {
-    expect(walletHeadline({ high: 0, medium: 0, total: 0 })).toEqual({ big: null, text: 'Your wallet holds no tokens' })
+    expect(walletHeadline(counts(0, 0, 0, 0))).toEqual({ big: null, text: 'Your wallet holds no tokens' })
   })
 })
 

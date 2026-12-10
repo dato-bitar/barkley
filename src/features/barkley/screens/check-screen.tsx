@@ -62,7 +62,8 @@ function SearchResults({ input, open }: { input: string; open: (mint: string) =>
     )
   }
   // One letter matches half of Solana, so the search waits — and says so instead of showing an endless skeleton.
-  if (term.length < 2)
+  // The hint follows what is typed, not the debounced term, so it does not flash after the second letter.
+  if (input.trim().length < 2)
     return (
       <AppText color={color.muted} variant="caption">
         Type at least 2 letters

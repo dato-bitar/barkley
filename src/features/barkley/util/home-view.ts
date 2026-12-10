@@ -19,17 +19,24 @@ export interface WalletHeadline {
 
 export function walletHeadline({
   high,
+  low,
   medium,
   total,
+  unknown,
 }: {
   high: number
+  low: number
   medium: number
   total: number
+  unknown: number
 }): WalletHeadline {
   if (total === 0) return { big: null, text: 'Your wallet holds no tokens' }
   const tokens = `${total} ${total === 1 ? 'token' : 'tokens'}`
   if (high > 0) return { big: String(high), text: `of your ${tokens} ${high === 1 ? 'is' : 'are'} High risk` }
   if (medium > 0) return { big: null, text: `None of your ${tokens} is High risk` }
+  // A token without data is never "fine": Barkley simply does not know it (wallet-summary: never claim safe).
+  if (low === 0) return { big: null, text: `Barkley has no data on your ${total === 1 ? 'token' : tokens} yet` }
+  if (unknown > 0) return { big: null, text: `${low} of your ${tokens} look fine, ${unknown} have no data` }
   return { big: null, text: `All ${total} of your ${total === 1 ? 'token looks' : 'tokens look'} fine` }
 }
 
