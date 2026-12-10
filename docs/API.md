@@ -26,7 +26,7 @@ Fertiger Client: `src/features/barkley/data-access/barkley-api.ts` (+ React-Quer
 |---|---|
 | 400 | Eingabe ungültig (z. B. keine Solana-Adresse) |
 | 404 | Token/Chart nicht in CoinGecko-Daten |
-| 429 | Zu viele Anfragen (60/Min pro IP; Batch zählt pro Token) |
+| 429 | Zu viele Anfragen: 60 Einheiten/Min pro Aufrufer (IPv6: pro /64-Netz) und ein globales Limit für alle zusammen. Kosten: Report 3, Batch/Barks/Holders 2 pro Token, Radar 5, Suche/Chart/Trades 1. Ungültige Eingaben belasten das globale Limit nicht. |
 | 503 | CoinGecko gerade überlastet — später erneut |
 | 502 | Sonstiger Fehler beim Datenabruf |
 
@@ -73,6 +73,8 @@ Kern der App: Risiko-Urteil zu einem Token.
 **Signal-IDs:** `honeypot`, `liquidity`, `mint_authority`, `freeze_authority`, `top_holders`, `developer_holding`,
 `pool_age`, `price_crash`, `gt_score`, `coingecko_listed`, `socials`.
 **Status:** `good` | `warn` | `bad` | `unknown` (unknown = keine Daten, zählt nicht in den Score).
+**Score und Urteil passen immer zusammen:** `high` → `score` ≤ 44, `medium` → ≤ 74, `low` → ≥ 75. „Low“ gibt es nie für
+ungelistete Tokens unter 7 Tagen und nie bei 3+ Warnungen (Mint-/Freeze-Warnungen verifizierter oder etablierter Tokens zählen nicht mit).
 `label`, `value`, `detail`, `summary` sind fertige englische Texte für Laien — direkt anzeigen.
 Das Wort „safe“ kommt bewusst nie vor (wir garantieren nichts).
 
@@ -119,7 +121,7 @@ Explorer-Link: `https://solscan.io/tx/<txHash>`.
   "history": [{ "t": 1794700800, "count": 1027130 }] } // ~30 Tage, täglich, älteste zuerst; leer wenn nicht verfügbar
 ```
 - `label`: CoinGeckos Name für bekannte Wallets (Börsen, Treasuries), sonst `null` (max. 40 Zeichen).
-- `percentage`/`valueUsd` können `null` sein. Ohne Analyst-Key (`plan: "demo"` in `/v1/health`) → **404**.
+- `percentage`/`valueUsd` können `null` sein. Ohne Analyst-Key → **404** (die App blendet den Abschnitt dann aus).
 - Fällt nur der Verlauf aus, kommen trotzdem die Top-Halter (`history: []`, `count: null`). Kostet 2 Rate-Limit-Einheiten.
 - Explorer-Link pro Wallet: `https://solscan.io/account/<address>`.
 
@@ -130,7 +132,7 @@ Neue bzw. trendende Solana-Tokens mit fertigem Urteil — **ein** Aufruf reicht.
   "counts": { "high": 10, "medium": 0, "low": 0 },
   "items": [{ "address": "…", "name": "…", "symbol": "HOLD", "imageUrl": null,
               "poolCreatedAt": "2026-12-09T21:31:02Z", "liquidityUsd": 5210.4, "volume24hUsd": 8120.9,
-              "priceChange24hPct": -41.2, "risk": "high", "score": 48,
+              "priceChange24hPct": -41.2, "risk": "high", "score": 44,
               "topReason": { "label": "Trading since",
                              "detail": "Started trading 9 minutes ago. Most rug pulls happen in the first hours." } }] }
 ```
@@ -205,6 +207,9 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | Finale Kalibrierung: Haupt-Pool = Pool gegen SOL/USDC/USDT mit dem meisten glaubwürdigen Geld (nicht der umsatzstärkste — Fake-Crash bei SEND). ≥ 90 % bei den Top 10 ist immer kritisch (auch bei „verified“ — LIBRA ist verified). „Etabliert“ braucht zusätzlich ≥ $25k Tagesvolumen. |
+| 10.12.2026 | Abschluss-Review 2: Trending-Radar bewertet wieder mit allen Pools (stimmt mit Detailseite überein), dafür 10 statt 15 Einträge (Analyst). Etablierte Tokens: aktive Mint-/Freeze-Rechte = gelb statt rot. Barks: kein „schlechter“-Bellen, wenn nur Daten fehlen. Globales Limit nur für gültige Anfragen (150/Min). |
+| 10.12.2026 | Requests I + J: Score im Band des Urteils (high ≤ 44, medium ≤ 74); kein „low“ für ungelistete Tokens < 7 Tage oder bei ≥ 3 Warnungen. |
 | 10.12.2026 | **Sicherheits-Audit:** `/v1/health` ohne `plan`. Token-Report kostet 3 Rate-Limit-Einheiten, zusätzlich globales Limit für alle. `name`/`symbol`/`label` ohne unsichtbare/Steuerzeichen, gekürzt (64/16/40 Zeichen, mit „…“). `imageUrl` nur von CoinGecko/GeckoTerminal-Hosts, sonst `null`. `links` als normalisierte URL (z. B. Schrägstrich am Ende). Trades mit ungültiger Wallet/Signatur werden weggelassen. |
 | 10.12.2026 | **Analyst-Key aktiv** (`plan: "pro"`): Batch/Barks bis 20, Radar 15 Tokens (kalt bis ~8 s, dann 2 Min. gecacht). Neu: `GET /v1/token/:mint/holders` (Request E). |
 | 10.12.2026 | Abschluss-Review: neues Feld `market.topPoolLiquidityUsd`; Barks vergleichen nur noch den Haupt-Pool (kein Fehl-Rug, wenn ein zweiter Pool ruhig wird). Liquidität: Pool zählt max. 500× sein 24h-Volumen; Fallback auf den umsatzstärksten gehandelten Pool, wenn SOL/USDC/USDT-Pools tot sind; 0 wenn 24 h nichts gehandelt. Radar max. 6/15. Texte: „in the onchain data“, „in 24h“. |

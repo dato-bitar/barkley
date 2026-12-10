@@ -2,6 +2,7 @@ import { formatAge, formatPct, formatUsd, toNumber } from './format'
 import type { PoolAttributes, Signal, SignalStatus, TokenInfoAttributes } from './types'
 
 const HOUR_MS = 60 * 60 * 1000
+const EXTREME_CONCENTRATION_PCT = 90
 
 function make(
   base: Pick<Signal, 'id' | 'label' | 'weight'> & { critical?: boolean },
@@ -38,28 +39,30 @@ function authoritySignal(
   return make(critical, 'unknown', null, 'No data about this permission.')
 }
 
-export function mintAuthoritySignal(info: TokenInfoAttributes): Signal {
+export function mintAuthoritySignal(info: TokenInfoAttributes, established = false): Signal {
   return authoritySignal(
     info.mint_authority,
-    info.gt_verified === true,
+    info.gt_verified === true || established,
     { id: 'mint_authority', label: 'New tokens can be created', weight: 2 },
     {
       off: 'The supply is fixed. Nobody can create new tokens.',
       on: 'The creator can still create unlimited new tokens and make yours worth less.',
-      onVerified: 'The issuer can create new tokens. Normal for verified stablecoins, but it is central control.',
+      onVerified:
+        'The issuer can create new tokens. Normal for stablecoins and big established tokens, but it is central control.',
     },
   )
 }
 
-export function freezeAuthoritySignal(info: TokenInfoAttributes): Signal {
+export function freezeAuthoritySignal(info: TokenInfoAttributes, established = false): Signal {
   return authoritySignal(
     info.freeze_authority,
-    info.gt_verified === true,
+    info.gt_verified === true || established,
     { id: 'freeze_authority', label: 'Your tokens can be frozen', weight: 2 },
     {
       off: 'Nobody can freeze the tokens in your wallet.',
       on: 'The creator can freeze your tokens so you cannot sell or move them.',
-      onVerified: 'The issuer can freeze tokens. Normal for verified stablecoins, but it is central control.',
+      onVerified:
+        'The issuer can freeze tokens. Normal for stablecoins and big established tokens, but it is central control.',
     },
   )
 }
@@ -83,6 +86,13 @@ export function topHoldersSignal(info: TokenInfoAttributes, established = false)
   const pct = toNumber(info.holders?.distribution_percentage?.top_10)
   if (pct === null) return make(base, 'unknown', null, 'No holder data yet for this token.')
   const value = formatPct(pct)
+  // 90 %+ in ten wallets: the token is effectively owned by a few people. No established token in calibration came
+  // close (max 84 %, PYUSD), rugged LIBRA sits at 98.8 %. No exception for "verified": GeckoTerminal verifies submitted
+  // project info, not honesty — LIBRA is marked verified.
+  if (pct >= EXTREME_CONCENTRATION_PCT) {
+    const detail = `The 10 largest wallets hold ${value}. A few people own almost everything and can crash the price.`
+    return make({ ...base, critical: true }, 'bad', value, detail)
+  }
   const status = band(pct, 35, 60, false)
   if (status === 'bad' && established) {
     return make(

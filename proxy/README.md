@@ -38,7 +38,7 @@ Eleven signals, each rated `good` / `warn` / `bad` / `unknown`, with a one-sente
 | Trading since | younger than 24 hours | ✔ |
 | Price last 24h | fell more than 50 % | ✔ |
 | CoinGecko trust score | GT Score below 30 | ✔ |
-| Top 10 wallets own | more than 60 % (only a warning for big, old, listed tokens) | |
+| Top 10 wallets own | more than 60 % (only a warning for big, old, listed, actively traded tokens); **90 %+ is always critical** | ✔ (90 %+) |
 | Creator still holds | more than 20 % | |
 | Listed on CoinGecko | (warning only) | |
 | Website or socials | (warning only) | |
@@ -52,7 +52,10 @@ Lessons from calibrating against live tokens:
   prices. Taking only the busiest pool failed when trading was thin (STEP: $17 in its busiest pool, $26k overall).
 - **Copycats:** an unlisted token with the exact name of a CoinGecko-listed token and a tenth of its volume is
   flagged "This is not the real …" and linked to the original. Search ranks listed tokens first.
-- **Established tokens** (CoinGecko-listed, > 180 days, > $250k liquidity) hold most of their supply in exchange and
+- **The main pool** (price, 24h change, chart) is the pool against SOL/USDC/USDT with the most credible money, not the busiest
+  one: a $15 pool with the most trades showed SEND "-88.7 %" while its real pool was flat.
+- **"Verified" is not "safe":** GeckoTerminal verifies submitted project info — rugged LIBRA is marked verified.
+- **Established tokens** (CoinGecko-listed, > 180 days, > $250k liquidity, > $25k daily volume) hold most of their supply in exchange and
   treasury wallets, so holder concentration is only a warning there.
 
 ## Run it

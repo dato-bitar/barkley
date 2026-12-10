@@ -85,3 +85,19 @@ Vorlage:
 - Welche Daten genau: neues Feld in `RiskReport`: `headline: string` — ein Satz, höchstens 70 Zeichen, nennt die 1–2 wichtigsten Gründe mit Zahl, z. B. „The creator can still print more, and 10 wallets own 78%.“ bzw. bei low „No red flags in CoinGecko data.“. `summary` bleibt wie bisher (wird weiter unten gezeigt).
 - Wie oft: mit jedem Report
 - Notizen: Bitte Test, der die Länge ≤ 70 für alle Fälle prüft. Nie das Wort „safe“.
+
+## I. Punktzahl passt zum Urteil
+- Status: ✅ erledigt (10.12.) — `score` liegt immer im Band des Urteils: high ≤ 44, medium ≤ 74, low ≥ 75 (siehe API.md). Live: RUMORS „high, 44“.
+- Für welche Seite / welchen Zweck: Bericht-Bühne, Watching-Zeilen. Befund 10.12. (live, Token RUMORS): „High risk“ neben „78 of 100“.
+  Ein kritisches rotes Signal (z. B. Kurssturz) erzwingt `high`, die Punktzahl bleibt aber hoch. Anfänger lesen „78 ist gut“.
+- Welche Daten genau: `score` in dasselbe Band wie `risk` legen, wenn das Urteil erzwungen ist (z. B. `high` → höchstens 44),
+  oder ein zusätzliches Feld `scoreConsistent: boolean`. Bevorzugt: Band erzwingen, dann bleibt die Anzeige einfach.
+- Wie oft: mit jedem Report, Radar- und Batch-Eintrag.
+- Notizen: Bis dahin zeigt das Frontend bei `high` mit `score ≥ 45` statt der Zahl „N red flags“ (`util/format.ts → scoreEvidence`).
+
+## J. Befund: „Low risk“ trotz vier Warnungen bei sehr jungem Token
+- Status: ✅ erledigt (10.12.) — zwei Regeln für „low“: (1) nicht bei CoinGecko gelistet UND jünger als 7 Tage → höchstens `medium`, mit eigenem `summary` („A young token that CoinGecko has not listed yet …“); (2) ≥ 3 Warnungen → höchstens `medium` (Mint-/Freeze-Warnungen verifizierter Stablecoins zählen nicht). Alle 45 etablierten Tokens der Kalibrierung bleiben low/medium.
+- Befund 10.12. live: RUMORS `CV8u678L71xAv21rGRjnaxvXkHsXvsb99w8z1NCNpump` → `low`, Score 81, bei: 38 Stunden alt, nicht auf CoinGecko,
+  nur $14.244 Liquidität, Kurs −41,9 % in 24 h (alle vier `warn`). Wenige Stunden zuvor war derselbe Token `high` (−85,9 %).
+- Frage: Sollen mehrere Warnungen zusammen (z. B. ≥ 3 `warn`, oder Alter < 72 h + nicht gelistet) höchstens `medium` ergeben?
+  Ein „Low risk“ mit Barkleys „Woof. Nothing smells off.“ auf so einem Token widerspricht dem Versprechen der App.

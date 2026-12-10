@@ -69,14 +69,14 @@ function uniqueTokens(listed: readonly ListedPool[], maxItems: number): ListedPo
     .slice(0, maxItems)
 }
 
-async function toRadarItem(client: CoinGeckoClient, entry: ListedPool, now: Date): Promise<RadarItem> {
+async function toRadarItem(client: CoinGeckoClient, entry: ListedPool, list: PoolList, now: Date): Promise<RadarItem> {
   const info = await client.tokenInfo(entry.token.address)
-  // Unknown tokens (new launches, most trending memecoins) are judged by the pool they are listed with: they rarely
-  // have more, and loading every pool list cost 60 ms CPU per radar (Workers Free allows 10 ms) and twice the quota.
-  // Known tokens (CoinGecko-listed or verified) get all their pools: judging a fresh BONK pool alone would wrongly
-  // flag BONK as a brand-new, high-risk token.
+  // Brand-new unknown tokens have exactly the pool they were listed with, so that pool is the whole truth (and saves
+  // CPU and quota). Trending tokens may be days old and have moved pools: judging them by the trending pool alone made
+  // the radar say "high, started 5 hours ago" while the detail screen said medium (final review), so they get all
+  // pools — as do known tokens, where a fresh BONK pool alone would wrongly flag BONK as brand new.
   const knownToken = !!info.coingecko_coin_id || !!info.gt_verified
-  const pools = knownToken ? await client.tokenPools(entry.token.address) : [entry.pool]
+  const pools = list === 'new' && !knownToken ? [entry.pool] : await client.tokenPools(entry.token.address)
   const report = buildReport(info, pools, now)
   return {
     address: report.address,
@@ -103,7 +103,7 @@ async function buildRadar(client: CoinGeckoClient, list: PoolList, now: Date, ma
   const entries = uniqueTokens(await client.listPools(list), maxItems)
   const results = await mapWithLimit(entries, RADAR_CONCURRENCY, async (entry) => {
     try {
-      return await toRadarItem(client, entry, now)
+      return await toRadarItem(client, entry, list, now)
     } catch (error: unknown) {
       // One broken token must not empty the whole radar.
       console.error('radar item failed', entry.token.address, error)

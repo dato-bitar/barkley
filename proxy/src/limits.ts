@@ -33,15 +33,26 @@ export function callerKey(ip: string | null): string {
 
 export type Consume = (units: number) => Promise<boolean>
 
-/** Charges `units` to the caller's bucket and to the global bucket; false as soon as either is exhausted. */
-export function createConsume(env: RateLimitBindings, ip: string | null): Consume {
+export interface Budget {
+  /** Every request, valid or not: protects the server from one noisy caller. */
+  caller: Consume
+  /** Only validated requests that will call CoinGecko: protects the shared quota without letting junk lock others out. */
+  shared: Consume
+}
+
+async function take(limiter: RateLimit | undefined, key: string, units: number): Promise<boolean> {
+  if (!limiter) return true
+  for (let i = 0; i < units; i++) {
+    if (!(await limiter.limit({ key })).success) return false
+  }
+  return true
+}
+
+export function createBudget(env: RateLimitBindings, ip: string | null): Budget {
   const key = callerKey(ip)
-  return async (units) => {
-    for (let i = 0; i < units; i++) {
-      if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key })).success) return false
-      if (env.GLOBAL_LIMITER && !(await env.GLOBAL_LIMITER.limit({ key: GLOBAL_KEY })).success) return false
-    }
-    return true
+  return {
+    caller: (units) => take(env.RATE_LIMITER, key, units),
+    shared: (units) => take(env.GLOBAL_LIMITER, GLOBAL_KEY, units),
   }
 }
 
@@ -56,15 +67,20 @@ export async function readJsonCapped(request: Request, maxBytes: number): Promis
   const reader = request.body.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    total += value.byteLength
-    if (total > maxBytes) {
-      await reader.cancel()
-      return null
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(value)
     }
-    chunks.push(value)
+  } catch {
+    // The client disconnected mid-upload: treat it like any other unreadable body (400, not a crash).
+    return null
   }
   const bytes = new Uint8Array(total)
   let offset = 0

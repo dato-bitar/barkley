@@ -29,6 +29,8 @@ export interface Observation {
   liquidityUsd: number | null
   poolAddress: string | null
   symbol: string | null
+  /** False when the verdict rests on too little data; such a verdict never triggers a "got worse" bark. */
+  confident?: boolean
 }
 
 export type BarkKind = 'new_token' | 'rug_alert' | 'verdict_change'
@@ -84,7 +86,8 @@ function makeBark(kind: BarkKind, id: string, mint: string, title: string, body:
 }
 
 function fresh(now: Observation): SnapshotEntry {
-  return { ...now, alertedRisk: now.risk, calmChecks: 0 }
+  const { risk, liquidityUsd, poolAddress, symbol } = now
+  return { risk, liquidityUsd, poolAddress, symbol, alertedRisk: risk, calmChecks: 0 }
 }
 
 /** Same pool, both values known, a real pool before, and at least half of it gone. */
@@ -122,7 +125,10 @@ export function step(input: StepInput): StepResult {
 
   let alertedRisk = before.alertedRisk ?? before.risk
   let calmChecks = before.calmChecks
-  if (rank(now.risk) > rank(alertedRisk)) {
+  if (now.confident === false && rank(now.risk) > rank(alertedRisk)) {
+    // "Medium because data is missing" is not news (e.g. the per-request RPC budget ran out for this token):
+    // wait for a check with enough data before telling the user something got worse.
+  } else if (rank(now.risk) > rank(alertedRisk)) {
     // A rug already explains the worse verdict; one alert per event.
     if (!rug) {
       const body = `It was ${RISK_WORDS[alertedRisk]}. Something changed for the worse.`

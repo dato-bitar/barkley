@@ -6,8 +6,8 @@ import {
 } from './coingecko/client'
 import { handleBarks } from './barks'
 import { handleBatch, handleChart, handleHolders, handleSearch, handleToken, handleTrades, MAX_BATCH } from './handlers'
-import { fail, ok } from './http'
-import { createConsume, type RateLimitBindings, readJsonCapped } from './limits'
+import { fail, isSolanaAddress, ok } from './http'
+import { createBudget, type RateLimitBindings, readJsonCapped } from './limits'
 import { handleRadar, type RadarCacheEntry } from './radar'
 import { createMintAuthorityReader, type ReaderOptions, withMintAuthorityFallback } from './solana/mint-authorities'
 
@@ -33,6 +33,8 @@ const RADAR_COST = 5
 // Workers Free limit of 50 subrequests per request (1 + up to 2 per item, plus the RPC budget below).
 const RADAR_MAX_ITEMS_DEMO = 6
 const RADAR_MAX_ITEMS_PRO = 15
+// Trending costs info + pools per token (new tokens only info), so its list is shorter: same CPU and quota budget.
+const RADAR_MAX_TRENDING_PRO = 10
 // The Demo key allows ~30 calls/min and every token costs 2 calls, so keep demo batches small.
 const DEMO_MAX_BATCH = 8
 // Mint-authority lookups per request: 20-token batches use 40 CoinGecko subrequests, so at most 4 more fit under 50.
@@ -50,6 +52,13 @@ const rpcOutage = { until: 0 }
 const coingeckoBackoff = { until: 0 }
 
 const TOO_MANY = 'Slow down a little and try again in a minute.'
+const MIN_QUERY = 2
+const MAX_QUERY = 64
+
+function isSearchQuery(query: string | null): boolean {
+  const length = (query ?? '').trim().length
+  return length >= MIN_QUERY && length <= MAX_QUERY
+}
 
 function planFrom(env: Env): CoinGeckoPlan {
   return env.CG_PLAN === 'pro' ? 'pro' : 'demo'
@@ -82,21 +91,17 @@ function createClient(env: Env, plan: CoinGeckoPlan) {
   return withMintAuthorityFallback(coingecko, readAuthorities)
 }
 
-function mintsIn(body: unknown): number {
-  const mints = (body as { mints?: unknown } | null)?.mints
-  return Array.isArray(mints) ? mints.length : 0
-}
-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_PREFLIGHT })
     if (!env.CG_API_KEY) return fail(500, 'Server is missing its CoinGecko API key.')
     const url = new URL(request.url)
     const plan = planFrom(env)
-    const consume = createConsume(env, request.headers.get('cf-connecting-ip'))
-    // One unit for every request; routes that cost more charge the rest below.
-    if (!(await consume(1))) return fail(429, TOO_MANY)
-    const extra = (units: number) => consume(Math.max(units - 1, 0))
+    const budget = createBudget(env, request.headers.get('cf-connecting-ip'))
+    // Every request costs the caller one unit, valid or not.
+    if (!(await budget.caller(1))) return fail(429, TOO_MANY)
+    // Validated requests that will call CoinGecko additionally pay their full cost from the shared quota.
+    const charge = async (units: number) => (await budget.caller(units - 1)) && (await budget.shared(units))
 
     const client = createClient(env, plan)
     const now = new Date()
@@ -104,49 +109,60 @@ export default {
 
     // Deliberately says nothing about the plan or key: no reason to tell abusers there is a paid key behind it.
     if (request.method === 'GET' && pathname === '/v1/health') return ok({ status: 'ok' })
-    if (request.method === 'GET' && pathname === '/v1/search') return handleSearch(client, url.searchParams.get('q'))
+
+    if (request.method === 'GET' && pathname === '/v1/search') {
+      const query = url.searchParams.get('q')
+      if (isSearchQuery(query) && !(await charge(1))) return fail(429, TOO_MANY)
+      return handleSearch(client, query)
+    }
 
     if (request.method === 'GET' && pathname === '/v1/radar') {
-      if (!(await extra(RADAR_COST))) return fail(429, TOO_MANY)
-      const maxItems = plan === 'pro' ? RADAR_MAX_ITEMS_PRO : RADAR_MAX_ITEMS_DEMO
-      return handleRadar(client, url.searchParams.get('list'), now, maxItems, radarCache)
+      const list = url.searchParams.get('list')
+      if ((list === 'new' || list === 'trending') && !(await charge(RADAR_COST))) return fail(429, TOO_MANY)
+      const proItems = list === 'trending' ? RADAR_MAX_TRENDING_PRO : RADAR_MAX_ITEMS_PRO
+      const maxItems = plan === 'pro' ? proItems : RADAR_MAX_ITEMS_DEMO
+      return handleRadar(client, list, now, maxItems, radarCache)
     }
 
     const chart = CHART_ROUTE.exec(pathname)
     if (request.method === 'GET' && chart?.[1]) {
-      return handleChart(client, chart[1], url.searchParams.get('pool'), url.searchParams.get('range'))
+      const pool = url.searchParams.get('pool')
+      if (isSolanaAddress(chart[1]) && isSolanaAddress(pool) && !(await charge(1))) return fail(429, TOO_MANY)
+      return handleChart(client, chart[1], pool, url.searchParams.get('range'))
     }
 
     const trades = TRADES_ROUTE.exec(pathname)
-    if (request.method === 'GET' && trades?.[1]) return handleTrades(client, trades[1], url.searchParams.get('pool'))
+    if (request.method === 'GET' && trades?.[1]) {
+      const pool = url.searchParams.get('pool')
+      if (isSolanaAddress(trades[1]) && isSolanaAddress(pool) && !(await charge(1))) return fail(429, TOO_MANY)
+      return handleTrades(client, trades[1], pool)
+    }
 
     const holders = HOLDERS_ROUTE.exec(pathname)
     if (request.method === 'GET' && holders?.[1]) {
-      if (!(await extra(UNITS_PER_TOKEN))) return fail(429, TOO_MANY)
+      if (plan === 'pro' && isSolanaAddress(holders[1]) && !(await charge(UNITS_PER_TOKEN))) return fail(429, TOO_MANY)
       return handleHolders(client, holders[1], plan)
     }
 
     const token = TOKEN_ROUTE.exec(pathname)
     if (request.method === 'GET' && token?.[1]) {
-      if (!(await extra(UNITS_PER_REPORT))) return fail(429, TOO_MANY)
+      if (isSolanaAddress(token[1]) && !(await charge(UNITS_PER_REPORT))) return fail(429, TOO_MANY)
       return handleToken(client, token[1], now)
     }
 
     const maxMints = plan === 'pro' ? MAX_BATCH : DEMO_MAX_BATCH
+    // Batch and barks charge after their body is validated and deduplicated.
+    const chargeTokens = (tokens: number) => charge(tokens * UNITS_PER_TOKEN)
 
     if (request.method === 'POST' && pathname === '/v1/tokens') {
       const body = await readJsonCapped(request, MAX_BODY_BYTES)
-      return handleBatch(client, body, now, {
-        maxBatch: maxMints,
-        consume: (tokens) => extra(tokens * UNITS_PER_TOKEN),
-      })
+      return handleBatch(client, body, now, { maxBatch: maxMints, consume: chargeTokens })
     }
 
     if (request.method === 'POST' && pathname === '/v1/barks') {
       // The previous snapshot travels with the request, so it may be bigger than a plain batch.
       const body = await readJsonCapped(request, MAX_BARKS_BODY_BYTES)
-      if (!(await extra(Math.min(mintsIn(body), maxMints) * UNITS_PER_TOKEN))) return fail(429, TOO_MANY)
-      return handleBarks(client, body, now, maxMints)
+      return handleBarks(client, body, now, maxMints, chargeTokens)
     }
 
     return fail(404, 'Not found.')

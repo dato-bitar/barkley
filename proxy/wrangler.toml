@@ -5,6 +5,8 @@ compatibility_date = "2026-11-01"
 [vars]
 # "demo" for a free CoinGecko Demo key, "pro" for the hackathon Analyst key (active since 10.12.2026, valid until 31.12.).
 CG_PLAN = "pro"
+# The hackathon Analyst key expires on 31.12.2026. Before that: create a free Demo key, `npx wrangler secret put CG_API_KEY`,
+# set CG_PLAN = "demo" and deploy — otherwise every request fails with 502 from 01.01.2027.
 # Solana RPC for reading mint/freeze authorities. The public api.mainnet-beta endpoint answers Cloudflare Workers with
 # 403, so we use PublicNode (free, no key). Replace with a private RPC (e.g. Helius) for production traffic.
 SOLANA_RPC_URL = "https://solana-rpc.publicnode.com"
@@ -20,8 +22,9 @@ simple = { limit = 60, period = 60 }
 #   deploy: npx wrangler secret put CG_API_KEY
 
 # Shared by every caller: keeps the whole service below the CoinGecko Analyst quota (500 calls/min) even when many
-# callers rotate IP addresses. One unit ≈ one CoinGecko call. Counted per Cloudflare location.
+# callers rotate IP addresses. One unit ≈ one CoinGecko call; only validated requests are charged. Counted per Cloudflare
+# location. 150/min is far above jury and demo traffic and leaves headroom across several locations (final review).
 [[ratelimits]]
 name = "GLOBAL_LIMITER"
 namespace_id = "1002"
-simple = { limit = 400, period = 60 }
+simple = { limit = 150, period = 60 }

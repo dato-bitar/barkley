@@ -84,6 +84,22 @@ describe('computeBarks', () => {
     expect(allBarks).toEqual(['BONK looks better now'])
   })
 
+  it('does not bark "worse" when the new verdict only lacks data (final review: RPC budget used up)', () => {
+    const unsure = { ...seen('medium', 500_000), confident: false }
+    expect(kinds({ [BONK]: entry('low', 500_000) }, unsure)).toEqual([])
+    // A later check with enough data that really is worse still barks.
+    expect(kinds({ [BONK]: entry('low', 500_000) }, { ...seen('medium', 500_000), confident: true })).toEqual([
+      'verdict_change',
+    ])
+  })
+
+  it('keeps the snapshot to its documented fields', () => {
+    const { snapshot } = computeBarks({}, { [BONK]: { ...seen('low', 1), confident: true } }, new Set(), NOW)
+    expect(Object.keys(snapshot[BONK] ?? {}).sort()).toEqual(
+      ['alertedRisk', 'calmChecks', 'liquidityUsd', 'poolAddress', 'risk', 'symbol'].sort(),
+    )
+  })
+
   it('raises a rug alert when the same pool loses half its liquidity, and only then', () => {
     expect(kinds({ [BONK]: entry('medium', 100_000) }, seen('medium', 40_000))).toEqual(['rug_alert'])
     expect(kinds({ [BONK]: entry('medium', 100_000) }, seen('medium', 60_000))).toEqual([])

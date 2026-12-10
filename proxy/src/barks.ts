@@ -11,6 +11,7 @@ import {
 } from './barks-rules'
 import type { CoinGeckoClient } from './coingecko/client'
 import { loadReport } from './handlers'
+import { hasEnoughData } from './risk/score'
 import { fail, isSolanaAddress, mapWithLimit, ok } from './http'
 import type { RiskLevel } from './risk/types'
 import { cleanText, MAX_SYMBOL } from './risk/untrusted'
@@ -117,9 +118,13 @@ export async function handleBarks(
   body: unknown,
   now: Date,
   maxMints: number,
+  /** Charged after validation with the number of unique tokens; false = over the rate limit. */
+  consume?: (tokens: number) => Promise<boolean>,
 ): Promise<Response> {
   const parsed = parseBarksBody(body, maxMints)
   if (typeof parsed === 'string') return fail(400, parsed)
+  if (consume && !(await consume(parsed.mints.length)))
+    return fail(429, 'Slow down a little and try again in a minute.')
   const results = await mapWithLimit(parsed.mints, CONCURRENCY, async (mint) => {
     try {
       const report = await loadReport(client, mint, now)
@@ -129,6 +134,7 @@ export async function handleBarks(
         liquidityUsd: report.market.topPoolLiquidityUsd,
         poolAddress: report.market.topPoolAddress,
         symbol: report.symbol,
+        confident: hasEnoughData(report.signals),
       }
       return { mint, observation }
     } catch (error: unknown) {

@@ -14,7 +14,14 @@ export function cleanText(value: string | null | undefined, max: number): string
   if (typeof value !== 'string') return null
   const cleaned = value.replace(INVISIBLE, '').replace(/\s+/g, ' ').trim()
   if (!cleaned) return null
-  return cleaned.length <= max ? cleaned : `${cleaned.slice(0, max - 1).trimEnd()}…`
+  // Count and cut by code points, so an emoji is never split in half.
+  const chars = Array.from(cleaned)
+  return chars.length <= max
+    ? cleaned
+    : `${chars
+        .slice(0, max - 1)
+        .join('')
+        .trimEnd()}…`
 }
 
 // Images are loaded by the app; a creator-controlled host would learn every viewer's IP address.

@@ -156,6 +156,8 @@ function deepFreeze<T>(value: T): T {
 const MEMORY_CACHE_MAX = 500
 // Workers isolates have 128 MB; the cache may use a small, fixed share of it whatever the responses look like.
 export const MEMORY_CACHE_MAX_BYTES = 16 * 1024 * 1024
+// Parsed JSON takes roughly 2–5× the memory of its text; entries are counted at 3× their text size (final review).
+const PARSED_MEMORY_FACTOR = 3
 const NOT_FOUND_TTL_SECONDS = 60
 const UPSTREAM_TIMEOUT_MS = 8_000
 // A shared request older than this is treated as lost (its original caller may have disconnected).
@@ -163,6 +165,8 @@ const IN_FLIGHT_STALE_MS = UPSTREAM_TIMEOUT_MS + 1_000
 const RATE_LIMIT_BACKOFF_MS = 15_000
 
 function rememberInMemory(memory: Map<string, MemoryCacheEntry>, key: string, entry: MemoryCacheEntry): void {
+  // Too big to ever fit: do not empty the cache for it.
+  if (entry.bytes > MEMORY_CACHE_MAX_BYTES) return
   memory.delete(key) // re-insert so eviction order reflects the latest write
   let bytes = entry.bytes
   for (const cached of memory.values()) bytes += cached.bytes
@@ -172,7 +176,7 @@ function rememberInMemory(memory: Map<string, MemoryCacheEntry>, key: string, en
     bytes -= memory.get(oldest)?.bytes ?? 0
     memory.delete(oldest)
   }
-  if (entry.bytes <= MEMORY_CACHE_MAX_BYTES) memory.set(key, entry)
+  memory.set(key, entry)
 }
 
 interface JsonApiResource<T> {
@@ -209,7 +213,11 @@ export function createCoinGeckoClient(options: ClientOptions): CoinGeckoClient {
     const text = await response.text()
     const value = deepFreeze(JSON.parse(text) as unknown)
     if (options.memoryCache) {
-      rememberInMemory(options.memoryCache, path, { value, bytes: text.length, expiresAt: now + ttlSeconds * 1000 })
+      rememberInMemory(options.memoryCache, path, {
+        value,
+        bytes: text.length * PARSED_MEMORY_FACTOR,
+        expiresAt: now + ttlSeconds * 1000,
+      })
     }
     return value
   }

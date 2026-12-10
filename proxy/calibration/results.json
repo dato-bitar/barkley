@@ -1,6 +1,6 @@
 {
-  "base": "http://127.0.0.1:8787",
-  "at": "2026-12-09T22:55:41.768Z",
+  "base": "https://barkley-proxy.dato-persoenlich.workers.dev",
+  "at": "2026-12-10T14:09:47.173Z",
   "results": [
     {
       "group": "established",
@@ -31,14 +31,37 @@
         "medium"
       ],
       "risk": "low",
-      "score": 89,
+      "score": 94,
       "bad": [],
       "warn": [
-        "top_holders=41%",
-        "gt_score=59/100"
+        "top_holders=41%"
       ],
       "unknown": [
         "honeypot=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "established",
+      "symbol": "WIF",
+      "address": "21AErpiB8uSb94oQKRcwuHqyHF93njAxBSbdUrpupump",
+      "expect": [
+        "low",
+        "medium"
+      ],
+      "risk": "medium",
+      "score": 72,
+      "bad": [
+        "top_holders=63.5%"
+      ],
+      "warn": [
+        "liquidity=$19,325",
+        "gt_score=59/100"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "developer_holding=?"
       ],
       "impersonates": null,
       "ok": true
@@ -198,10 +221,11 @@
         "medium"
       ],
       "risk": "low",
-      "score": 94,
+      "score": 88,
       "bad": [],
       "warn": [
-        "top_holders=77.4%"
+        "top_holders=77.4%",
+        "gt_score=47/100"
       ],
       "unknown": [
         "honeypot=?",
@@ -243,7 +267,7 @@
       "bad": [],
       "warn": [
         "top_holders=43%",
-        "gt_score=56/100"
+        "gt_score=58/100"
       ],
       "unknown": [
         "honeypot=?"
@@ -278,11 +302,12 @@
         "medium"
       ],
       "risk": "low",
-      "score": 89,
+      "score": 83,
       "bad": [],
       "warn": [
         "mint_authority=Active",
-        "top_holders=50.2%"
+        "top_holders=50.2%",
+        "gt_score=39/100"
       ],
       "unknown": [
         "honeypot=?"
@@ -298,13 +323,13 @@
         "low",
         "medium"
       ],
-      "risk": "low",
-      "score": 81,
+      "risk": "medium",
+      "score": 74,
       "bad": [],
       "warn": [
-        "liquidity=$11,755",
+        "liquidity=$10,958",
         "top_holders=53.8%",
-        "gt_score=51/100"
+        "gt_score=48/100"
       ],
       "unknown": [
         "honeypot=?"
@@ -326,7 +351,7 @@
         "top_holders=75.1%"
       ],
       "warn": [
-        "liquidity=$23,320",
+        "liquidity=$23,453",
         "mint_authority=Active",
         "gt_score=50/100"
       ],
@@ -349,7 +374,7 @@
       "bad": [],
       "warn": [
         "top_holders=52.4%",
-        "gt_score=46/100"
+        "gt_score=47/100"
       ],
       "unknown": [
         "honeypot=?",
@@ -364,12 +389,13 @@
       "address": "mb1eu7TzEc71KxDpsmsKoucSSuuoGLv1drys1oP2jh6",
       "expect": [
         "low",
-        "medium"
+        "medium",
+        "high"
       ],
       "risk": "high",
-      "score": 69,
+      "score": 44,
       "bad": [
-        "liquidity=$5,469"
+        "liquidity=$5,200"
       ],
       "warn": [
         "top_holders=47.2%",
@@ -380,7 +406,7 @@
         "developer_holding=?"
       ],
       "impersonates": null,
-      "ok": false
+      "ok": true
     },
     {
       "group": "established",
@@ -432,12 +458,11 @@
         "medium"
       ],
       "risk": "low",
-      "score": 81,
+      "score": 88,
       "bad": [],
       "warn": [
         "mint_authority=Active",
-        "top_holders=37.3%",
-        "gt_score=35/100"
+        "top_holders=37.3%"
       ],
       "unknown": [
         "honeypot=?",
@@ -455,11 +480,12 @@
         "medium"
       ],
       "risk": "low",
-      "score": 89,
+      "score": 83,
       "bad": [],
       "warn": [
         "mint_authority=Active",
-        "top_holders=37.4%"
+        "top_holders=37.4%",
+        "gt_score=42/100"
       ],
       "unknown": [
         "honeypot=?"
@@ -498,10 +524,11 @@
         "medium"
       ],
       "risk": "low",
-      "score": 94,
+      "score": 89,
       "bad": [],
       "warn": [
-        "top_holders=58.5%"
+        "top_holders=58.5%",
+        "gt_score=54/100"
       ],
       "unknown": [
         "honeypot=?"
@@ -537,11 +564,11 @@
         "low",
         "medium"
       ],
-      "risk": "low",
-      "score": 75,
+      "risk": "medium",
+      "score": 74,
       "bad": [],
       "warn": [
-        "liquidity=$33,984",
+        "liquidity=$33,039",
         "mint_authority=Active",
         "top_holders=36.3%",
         "gt_score=57/100"
@@ -584,7 +611,7 @@
       "score": 86,
       "bad": [],
       "warn": [
-        "liquidity=$67,046",
+        "liquidity=$67,067",
         "top_holders=54.3%"
       ],
       "unknown": [
@@ -602,10 +629,11 @@
         "medium"
       ],
       "risk": "low",
-      "score": 94,
+      "score": 89,
       "bad": [],
       "warn": [
-        "top_holders=71.8%"
+        "top_holders=71.8%",
+        "gt_score=57/100"
       ],
       "unknown": [
         "honeypot=?"
@@ -621,20 +649,20 @@
         "low",
         "medium"
       ],
-      "risk": "medium",
-      "score": 75,
+      "risk": "high",
+      "score": 44,
       "bad": [
-        "top_holders=81.2%"
+        "top_holders=81.2%",
+        "price_crash=-88.7%"
       ],
       "warn": [
-        "liquidity=$14,444",
-        "gt_score=53/100"
+        "liquidity=$14,101"
       ],
       "unknown": [
         "honeypot=?"
       ],
       "impersonates": null,
-      "ok": true
+      "ok": false
     },
     {
       "group": "established",
@@ -644,16 +672,14 @@
         "low",
         "medium"
       ],
-      "risk": "medium",
-      "score": 92,
+      "risk": "low",
+      "score": 94,
       "bad": [],
       "warn": [
         "top_holders=41.8%"
       ],
       "unknown": [
         "honeypot=?",
-        "mint_authority=?",
-        "freeze_authority=?",
         "developer_holding=?"
       ],
       "impersonates": null,
@@ -668,11 +694,10 @@
         "medium"
       ],
       "risk": "low",
-      "score": 91,
+      "score": 94,
       "bad": [],
       "warn": [
-        "top_holders=55.1%",
-        "price_crash=-21.8%"
+        "top_holders=55.1%"
       ],
       "unknown": [
         "honeypot=?",
@@ -690,12 +715,12 @@
         "medium"
       ],
       "risk": "medium",
-      "score": 78,
+      "score": 74,
       "bad": [
         "top_holders=83.2%"
       ],
       "warn": [
-        "liquidity=$26,101"
+        "liquidity=$26,190"
       ],
       "unknown": [
         "honeypot=?",
@@ -716,7 +741,7 @@
       "score": 78,
       "bad": [],
       "warn": [
-        "liquidity=$78,633",
+        "liquidity=$78,771",
         "mint_authority=Active",
         "top_holders=56%"
       ],
@@ -739,7 +764,7 @@
       "score": 78,
       "bad": [],
       "warn": [
-        "liquidity=$35,161",
+        "liquidity=$35,565",
         "mint_authority=Active",
         "top_holders=37%"
       ],
@@ -813,22 +838,19 @@
     {
       "group": "established",
       "symbol": "SLERF",
-      "address": "9999FVbjHioTcoJpoBiSjpxHW6xEn3witVuXKqBh2RFQ",
+      "address": "7BgBvyjrZX1YKz4oh9mjb8ZScatkkwb8DzFx7LoiVkM3",
       "expect": [
         "low",
         "medium"
       ],
-      "risk": "medium",
-      "score": 83,
+      "risk": "low",
+      "score": 94,
       "bad": [],
       "warn": [
-        "top_holders=41.1%",
-        "gt_score=54/100"
+        "top_holders=94.8%"
       ],
       "unknown": [
         "honeypot=?",
-        "mint_authority=?",
-        "freeze_authority=?",
         "developer_holding=?"
       ],
       "impersonates": null,
@@ -843,13 +865,12 @@
         "medium"
       ],
       "risk": "medium",
-      "score": 75,
+      "score": 74,
       "bad": [
         "top_holders=74.9%"
       ],
       "warn": [
-        "liquidity=$70,540",
-        "gt_score=58/100"
+        "liquidity=$71,915"
       ],
       "unknown": [
         "honeypot=?"
@@ -860,21 +881,24 @@
     {
       "group": "established",
       "symbol": "WEN",
-      "address": "WENWENvqqNya429ubCdR81ZmD69brwQaaBYY6p3LCpk",
+      "address": "WENAZ2WyPbmgvUcKfQ8hyMDfBQP9bZ65hsZ5KTFrRGZ",
       "expect": [
         "low",
         "medium"
       ],
-      "risk": "low",
-      "score": 84,
-      "bad": [],
+      "risk": "medium",
+      "score": 64,
+      "bad": [
+        "top_holders=71.1%"
+      ],
       "warn": [
-        "liquidity=$70,825",
-        "gt_score=49/100"
+        "liquidity=$74,772",
+        "mint_authority=Active",
+        "freeze_authority=Active",
+        "gt_score=56/100"
       ],
       "unknown": [
-        "honeypot=?",
-        "developer_holding=?"
+        "honeypot=?"
       ],
       "impersonates": null,
       "ok": true
@@ -931,7 +955,7 @@
       "warn": [
         "mint_authority=Active",
         "freeze_authority=Active",
-        "top_holders=42.9%"
+        "top_holders=38.7%"
       ],
       "unknown": [
         "honeypot=?",
@@ -954,7 +978,7 @@
       "warn": [
         "mint_authority=Active",
         "freeze_authority=Active",
-        "top_holders=60.3%"
+        "top_holders=60.4%"
       ],
       "unknown": [
         "honeypot=?"
@@ -969,20 +993,20 @@
       "expect": [
         "low"
       ],
-      "risk": "medium",
-      "score": 92,
+      "risk": "low",
+      "score": 81,
       "bad": [],
       "warn": [
-        "top_holders=83.4%"
+        "mint_authority=Active",
+        "freeze_authority=Active",
+        "top_holders=84.5%"
       ],
       "unknown": [
         "honeypot=?",
-        "mint_authority=?",
-        "freeze_authority=?",
         "developer_holding=?"
       ],
       "impersonates": null,
-      "ok": false
+      "ok": true
     },
     {
       "group": "stable",
@@ -997,7 +1021,7 @@
       "warn": [
         "mint_authority=Active",
         "freeze_authority=Active",
-        "top_holders=72.6%"
+        "top_holders=72.9%"
       ],
       "unknown": [
         "honeypot=?",
@@ -1013,88 +1037,117 @@
       "expect": [
         "low"
       ],
-      "risk": "medium",
-      "score": 92,
+      "risk": "low",
+      "score": 81,
       "bad": [],
       "warn": [
-        "top_holders=65.5%"
+        "mint_authority=Active",
+        "freeze_authority=Active",
+        "top_holders=65.4%"
       ],
       "unknown": [
         "honeypot=?",
-        "mint_authority=?",
-        "freeze_authority=?",
+        "developer_holding=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "rug",
+      "symbol": "LIBRA",
+      "address": "7Zt2KUh5mkpEpPGcNcFy51aGkh9Ycb5ELcqRH1n2GmAe",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "low",
+      "score": 84,
+      "bad": [],
+      "warn": [
+        "liquidity=$10,558",
+        "gt_score=59/100"
+      ],
+      "unknown": [
+        "honeypot=?",
         "developer_holding=?"
       ],
       "impersonates": null,
       "ok": false
     },
     {
-      "group": "rug",
-      "symbol": "LIBRA",
-      "address": "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU",
+      "group": "new",
+      "symbol": "暴力雪球",
+      "address": "4a5WYV4PxK4dhdVBAZXjJX4R8Yr2ffAtJP699sCpgi9B",
       "expect": [
         "high",
         "medium"
       ],
       "risk": "high",
-      "score": 67,
+      "score": 44,
       "bad": [
-        "liquidity=$3,078",
-        "top_holders=98.8%"
+        "pool_age=less than 1 hour"
       ],
       "warn": [
-        "gt_score=43/100"
+        "liquidity=$30,943",
+        "gt_score=40/100",
+        "coingecko_listed=No"
       ],
       "unknown": [
-        "honeypot=?"
+        "honeypot=?",
+        "top_holders=?",
+        "developer_holding=?"
       ],
       "impersonates": null,
       "ok": true
     },
     {
-      "group": "rug",
-      "symbol": "QUANT",
-      "address": "3an8rhdepsLCya22af7qDBKPbdomw8K4iCHXaA2Gpump",
-      "expect": [
-        "high",
-        "medium"
-      ],
-      "risk": "low",
-      "score": 81,
-      "bad": [],
-      "warn": [
-        "liquidity=$57,314",
-        "top_holders=54.2%",
-        "gt_score=49/100"
-      ],
-      "unknown": [
-        "honeypot=?"
-      ],
-      "impersonates": null,
-      "ok": false
-    },
-    {
       "group": "new",
-      "symbol": "nga",
-      "address": "8PZKxccPqYkMT4HD2bZy9Zx8eUwVSS4jGq5a9SiTpump",
+      "symbol": "JENSEN",
+      "address": "Gq9spJGdfW6GtaoNpEAWAnAGoxouXsT3WjnBKDSmpump",
       "expect": [
         "high",
         "medium"
       ],
       "risk": "high",
-      "score": 50,
+      "score": 44,
       "bad": [
-        "liquidity=$1,387",
+        "liquidity=$1,355",
+        "developer_holding=24.7%",
         "pool_age=less than 1 hour"
       ],
       "warn": [
-        "coingecko_listed=No",
-        "socials=None"
+        "price_crash=-40.1%",
+        "gt_score=33/100",
+        "coingecko_listed=No"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "top_holders=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "new",
+      "symbol": "SMUGCAT",
+      "address": "BBnwtxQ74CHAhowDeEdFM15YP8DDMntokufQyugGpump",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "high",
+      "score": 44,
+      "bad": [
+        "liquidity=$614",
+        "pool_age=less than 1 hour",
+        "price_crash=-54.2%"
+      ],
+      "warn": [
+        "coingecko_listed=No"
       ],
       "unknown": [
         "honeypot=?",
         "top_holders=?",
-        "developer_holding=?",
         "gt_score=?"
       ],
       "impersonates": null,
@@ -1102,19 +1155,20 @@
     },
     {
       "group": "new",
-      "symbol": "SATPUMP",
-      "address": "5owQT2Phptp72YNykBwztJSSuym1nLYrFZgadZi5pump",
+      "symbol": "quant",
+      "address": "EQfCFzcgXPh5XgMTDKgbst1L8Afc742DtDbK9JmHpump",
       "expect": [
         "high",
         "medium"
       ],
       "risk": "high",
-      "score": 54,
+      "score": 44,
       "bad": [
-        "liquidity=$1,389",
+        "liquidity=$1,454",
         "pool_age=less than 1 hour"
       ],
       "warn": [
+        "price_crash=-31.2%",
         "coingecko_listed=No"
       ],
       "unknown": [
@@ -1128,19 +1182,48 @@
     },
     {
       "group": "new",
-      "symbol": "ETH",
-      "address": "2PXDLJ7jMsRraH2hB4TzzeexTVuuCZGQ4BbnS7Qxpump",
+      "symbol": "VUNHO",
+      "address": "2TpQujHZ6HxYkU3zuXo4yQqCRucJ4EhNvdcS13Ezpump",
       "expect": [
         "high",
         "medium"
       ],
       "risk": "high",
-      "score": 50,
+      "score": 44,
       "bad": [
-        "liquidity=$1,420",
+        "liquidity=$966",
         "pool_age=less than 1 hour"
       ],
       "warn": [
+        "developer_holding=6.2%",
+        "price_crash=-36.6%",
+        "gt_score=42/100",
+        "coingecko_listed=No",
+        "socials=None"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "top_holders=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "new",
+      "symbol": "eanpa",
+      "address": "9qHd8CdZrXUYU78PDWVPdzkexr1wMvEgus5eLfJ4pump",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "high",
+      "score": 44,
+      "bad": [
+        "liquidity=$1,013",
+        "pool_age=less than 1 hour"
+      ],
+      "warn": [
+        "price_crash=-42.7%",
         "coingecko_listed=No",
         "socials=None"
       ],
@@ -1155,8 +1238,63 @@
     },
     {
       "group": "new",
-      "symbol": "TEDDY",
-      "address": "G8x4p8gU8iJ1DCyzF6WAyjrBNfHTPFbuAJcJN1rjpump",
+      "symbol": "IOSEM",
+      "address": "u9DQsUXPAo9tPczdX8zugkD9pzbYKtonh3SvbfHpump",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "high",
+      "score": 44,
+      "bad": [
+        "liquidity=$349",
+        "pool_age=less than 1 hour",
+        "price_crash=-82.9%"
+      ],
+      "warn": [
+        "coingecko_listed=No",
+        "socials=None"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "top_holders=?",
+        "gt_score=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "new",
+      "symbol": "Frvfm",
+      "address": "BTrVKYAcyUrjKZaJDcvpovszzKWXpGSmK9wUbR3Ypump",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "high",
+      "score": 44,
+      "bad": [
+        "liquidity=$964",
+        "pool_age=less than 1 hour"
+      ],
+      "warn": [
+        "price_crash=-39.9%",
+        "coingecko_listed=No",
+        "socials=None"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "top_holders=?",
+        "developer_holding=?",
+        "gt_score=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "new",
+      "symbol": "JETUC",
+      "address": "5ifPujjepsn8wT3x8DWU1h2P5TbQrBvnsqzurTnVpump",
       "expect": [
         "high",
         "medium"
@@ -1164,9 +1302,9 @@
       "risk": "high",
       "score": 42,
       "bad": [
-        "liquidity=$95",
+        "liquidity=$616",
         "pool_age=less than 1 hour",
-        "price_crash=-93%"
+        "price_crash=-68.4%"
       ],
       "warn": [
         "coingecko_listed=No",
@@ -1183,110 +1321,82 @@
     },
     {
       "group": "new",
-      "symbol": "Dog",
-      "address": "28epnwFFk9PcJRei1H2hSNrbFbJ17r8mQymms7S7pump",
+      "symbol": "CNVNP",
+      "address": "7svLL4HFkG37C1oCrXynwm2Z2fMHUurKTPcrykwnpump",
       "expect": [
         "high",
         "medium"
       ],
       "risk": "high",
-      "score": 50,
+      "score": 38,
       "bad": [
-        "liquidity=$1,385",
+        "liquidity=$270",
+        "pool_age=less than 1 hour",
+        "price_crash=-85.3%",
+        "gt_score=19/100"
+      ],
+      "warn": [
+        "developer_holding=6.2%",
+        "coingecko_listed=No",
+        "socials=None"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "top_holders=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "new",
+      "symbol": "TMVRN",
+      "address": "4RUJxdTouvQ1gwUNQZahw1wVcgAjNZkJRZmAgVq6pump",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "high",
+      "score": 44,
+      "bad": [
+        "liquidity=$2,598",
+        "pool_age=less than 1 hour",
+        "gt_score=19/100"
+      ],
+      "warn": [
+        "developer_holding=6.2%",
+        "coingecko_listed=No",
+        "socials=None"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "top_holders=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "new",
+      "symbol": "Ikepr",
+      "address": "7HLSxBmEQ9ywCy3UVgRTMWvai6ANtWAzC9cA9Przpump",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "high",
+      "score": 40,
+      "bad": [
+        "liquidity=$2,540",
         "pool_age=less than 1 hour"
       ],
       "warn": [
-        "price_crash=-28.1%",
-        "coingecko_listed=No"
-      ],
-      "unknown": [
-        "honeypot=?",
-        "top_holders=?",
-        "developer_holding=?",
-        "gt_score=?"
-      ],
-      "impersonates": null,
-      "ok": true
-    },
-    {
-      "group": "new",
-      "symbol": "DEGEN",
-      "address": "CaezmJUwXFVCoDmvsEdrqs8MTvrz3zSu7LwHteefcbih",
-      "expect": [
-        "high",
-        "medium"
-      ],
-      "risk": "high",
-      "score": 42,
-      "bad": [
-        "liquidity=$136",
-        "pool_age=less than 1 hour",
-        "price_crash=-90.3%"
-      ],
-      "warn": [
         "coingecko_listed=No",
         "socials=None"
-      ],
-      "unknown": [
-        "honeypot=?",
-        "top_holders=?",
-        "developer_holding=?",
-        "gt_score=?"
-      ],
-      "impersonates": null,
-      "ok": true
-    },
-    {
-      "group": "new",
-      "symbol": "YOU",
-      "address": "C9tbNJN26aWv8V7dbu2dNfJ6fsWWE3qsRo2Syuznpump",
-      "expect": [
-        "high",
-        "medium"
-      ],
-      "risk": "high",
-      "score": 42,
-      "bad": [
-        "liquidity=$90",
-        "pool_age=less than 1 hour",
-        "price_crash=-93.6%"
-      ],
-      "warn": [
-        "coingecko_listed=No",
-        "socials=None"
-      ],
-      "unknown": [
-        "honeypot=?",
-        "top_holders=?",
-        "developer_holding=?",
-        "gt_score=?"
-      ],
-      "impersonates": null,
-      "ok": true
-    },
-    {
-      "group": "new",
-      "symbol": "Dog",
-      "address": "7HE5LRvDCctPNxFwJRVrXgRvF7GvNiPfRg3zDZzNpump",
-      "expect": [
-        "high",
-        "medium"
-      ],
-      "risk": "high",
-      "score": 31,
-      "bad": [
-        "liquidity=$2,913",
-        "pool_age=less than 1 hour"
-      ],
-      "warn": [
-        "coingecko_listed=No"
       ],
       "unknown": [
         "honeypot=?",
         "mint_authority=?",
         "freeze_authority=?",
         "top_holders=?",
-        "developer_holding=?",
         "gt_score=?"
       ],
       "impersonates": null,
@@ -1294,53 +1404,84 @@
     },
     {
       "group": "new",
-      "symbol": "PC",
-      "address": "31sg2qymYyrwbt8X6XJLeLGEUgLF9abwLHF2jbFYpump",
+      "symbol": "VDRLS",
+      "address": "GRMchpEnRM3jRjFELmaMRRhnPFHSwkXNxetAr55Fpump",
       "expect": [
         "high",
         "medium"
       ],
       "risk": "high",
-      "score": 46,
+      "score": 44,
       "bad": [
-        "liquidity=$1,006",
-        "pool_age=less than 1 hour"
+        "liquidity=$1,561",
+        "pool_age=less than 1 hour",
+        "gt_score=19/100"
       ],
       "warn": [
-        "price_crash=-36%",
+        "developer_holding=6.2%",
         "coingecko_listed=No",
         "socials=None"
       ],
       "unknown": [
         "honeypot=?",
-        "top_holders=?",
-        "developer_holding=?",
-        "gt_score=?"
+        "top_holders=?"
       ],
       "impersonates": null,
       "ok": true
     },
     {
       "group": "new",
-      "symbol": "READ",
-      "address": "2ogxr4XTv39xmUJDbK31AdLVoTK84gDuMEobwkRjtuTY",
+      "symbol": "LSKCK",
+      "address": "2muvrXkV3yurZyiEcSLxRkAid1JikwsVvQp8Yobypump",
       "expect": [
         "high",
         "medium"
       ],
       "risk": "high",
-      "score": 54,
+      "score": 38,
       "bad": [
-        "liquidity=$1,387",
-        "pool_age=less than 1 hour"
+        "liquidity=$298",
+        "pool_age=less than 1 hour",
+        "price_crash=-83.9%",
+        "gt_score=19/100"
       ],
       "warn": [
-        "coingecko_listed=No"
+        "developer_holding=6.2%",
+        "coingecko_listed=No",
+        "socials=None"
       ],
       "unknown": [
         "honeypot=?",
+        "top_holders=?"
+      ],
+      "impersonates": null,
+      "ok": true
+    },
+    {
+      "group": "new",
+      "symbol": "WORAG",
+      "address": "3tHjwSiqjnXJx1jDP1vV1zBT1xUs8VytAyARRN2Bpump",
+      "expect": [
+        "high",
+        "medium"
+      ],
+      "risk": "high",
+      "score": 25,
+      "bad": [
+        "liquidity=$956",
+        "pool_age=less than 1 hour"
+      ],
+      "warn": [
+        "developer_holding=6.2%",
+        "price_crash=-36.9%",
+        "coingecko_listed=No",
+        "socials=None"
+      ],
+      "unknown": [
+        "honeypot=?",
+        "mint_authority=?",
+        "freeze_authority=?",
         "top_holders=?",
-        "developer_holding=?",
         "gt_score=?"
       ],
       "impersonates": null,

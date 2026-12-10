@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { callerKey, createConsume, readJsonCapped } from '../src/limits'
+import { callerKey, createBudget, readJsonCapped } from '../src/limits'
 
 function limiter(allow: (key: string) => boolean) {
   return { limit: vi.fn(async ({ key }: { key: string }) => ({ success: allow(key) })) } as unknown as RateLimit & {
@@ -27,27 +27,30 @@ describe('callerKey (security audit #1)', () => {
   })
 })
 
-describe('createConsume', () => {
-  it('charges both the caller bucket and the global bucket per unit', async () => {
+describe('createBudget', () => {
+  it('charges the caller bucket and the shared bucket separately', async () => {
     const perCaller = limiter(() => true)
     const global = limiter(() => true)
-    const consume = createConsume({ RATE_LIMITER: perCaller, GLOBAL_LIMITER: global }, '203.0.113.7')
-    expect(await consume(3)).toBe(true)
-    expect(perCaller.limit).toHaveBeenCalledTimes(3)
+    const budget = createBudget({ RATE_LIMITER: perCaller, GLOBAL_LIMITER: global }, '203.0.113.7')
+    expect(await budget.caller(2)).toBe(true)
+    expect(await budget.shared(3)).toBe(true)
+    expect(perCaller.limit).toHaveBeenCalledTimes(2)
     expect(global.limit).toHaveBeenCalledTimes(3)
     expect(global.limit.mock.calls[0]?.[0]).toEqual({ key: 'coingecko' })
+    expect(perCaller.limit.mock.calls[0]?.[0]).toEqual({ key: '203.0.113.7' })
   })
 
-  it('refuses when the global bucket is exhausted, even for a fresh caller', async () => {
-    const consume = createConsume(
-      { RATE_LIMITER: limiter(() => true), GLOBAL_LIMITER: limiter(() => false) },
-      '198.51.100.1',
-    )
-    expect(await consume(1)).toBe(false)
+  it('refuses when a bucket is exhausted and stops at the first refusal', async () => {
+    const global = limiter(() => false)
+    const budget = createBudget({ RATE_LIMITER: limiter(() => true), GLOBAL_LIMITER: global }, '198.51.100.1')
+    expect(await budget.shared(5)).toBe(false)
+    expect(global.limit).toHaveBeenCalledTimes(1)
   })
 
   it('allows everything when no bindings exist (local tests)', async () => {
-    expect(await createConsume({}, null)(50)).toBe(true)
+    const budget = createBudget({}, null)
+    expect(await budget.caller(50)).toBe(true)
+    expect(await budget.shared(50)).toBe(true)
   })
 })
 
@@ -84,5 +87,19 @@ describe('readJsonCapped (security audit #2)', () => {
   it('rejects a declared oversize body without reading it, and invalid JSON', async () => {
     expect(await readJsonCapped(post('{}', { 'content-length': '999999' }), 4_096)).toBeNull()
     expect(await readJsonCapped(post('{not json'), 4_096)).toBeNull()
+  })
+
+  it('returns null instead of crashing when the client disconnects mid-upload (final review)', async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('client went away'))
+      },
+    })
+    const request = new Request('https://barkley.test/v1/tokens', {
+      method: 'POST',
+      body: broken,
+      duplex: 'half',
+    } as RequestInit)
+    expect(await readJsonCapped(request, 4_096)).toBeNull()
   })
 })

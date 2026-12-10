@@ -89,7 +89,7 @@ describe('handleRadar (API request A)', () => {
     expect(body.counts.high + body.counts.medium + body.counts.low).toBe(2)
   })
 
-  it('uses only the listed pool for unknown tokens and loads all pools only for known ones (new and trending)', async () => {
+  it('uses only the listed pool for unknown NEW tokens; trending and known tokens get all their pools', async () => {
     const newRun = client()
     await handleRadar(newRun.client, 'new', NOW, 10)
     expect(newRun.fetchFn.mock.calls.some(([u]) => String(u).includes(`/tokens/${FRESH}/pools`))).toBe(false)
@@ -97,8 +97,8 @@ describe('handleRadar (API request A)', () => {
     const trendingRun = client()
     await handleRadar(trendingRun.client, 'trending', NOW, 10)
     expect(trendingRun.fetchFn.mock.calls.some(([u]) => String(u).includes(`/tokens/${BONK}/pools`))).toBe(true)
-    // CPU and quota: unknown trending tokens are judged by the pool they trend with (review: 60 ms CPU on the free plan).
-    expect(trendingRun.fetchFn.mock.calls.some(([u]) => String(u).includes(`/tokens/${FRESH}/pools`))).toBe(false)
+    // Trending tokens may have moved pools, so the radar must agree with the detail screen (final review).
+    expect(trendingRun.fetchFn.mock.calls.some(([u]) => String(u).includes(`/tokens/${FRESH}/pools`))).toBe(true)
   })
 
   it('does not flag an established token just because it opened a new pool (review fix)', async () => {

@@ -31,20 +31,9 @@ const STATUS_POINTS = { good: 1, warn: 0.5, bad: 0 } as const
 const DAY_MS = 24 * 60 * 60 * 1000
 const ESTABLISHED_MIN_DAYS = 180
 const ESTABLISHED_MIN_LIQUIDITY_USD = 250_000
-
-/**
- * The main pool is the one with the most real trading, NOT the biggest reported reserve:
- * scammers create pools with fake-priced tokens that report billions in "liquidity" (seen on USDC).
- */
-function pickTopPool(pools: readonly PoolAttributes[]): PoolAttributes | null {
-  const rank = (p: PoolAttributes) => [toNumber(p.volume_usd?.h24) ?? -1, toNumber(p.reserve_in_usd) ?? -1] as const
-  return pools.reduce<PoolAttributes | null>((best, pool) => {
-    if (!best) return pool
-    const [volume, reserve] = rank(pool)
-    const [bestVolume, bestReserve] = rank(best)
-    return volume > bestVolume || (volume === bestVolume && reserve > bestReserve) ? pool : best
-  }, null)
-}
+// Real, current trading: a few dollars of wash trades on stale pools must not make a rugged token "established"
+// (final calibration: LIBRA turned green when its dead pools traded again).
+const ESTABLISHED_MIN_VOLUME_USD = 25_000
 
 // Pools against these have trustworthy prices, so their reported liquidity cannot be inflated by a made-up token.
 const TRUSTED_QUOTES = new Set([
@@ -68,6 +57,23 @@ function credibleReserve(pool: PoolAttributes): number | null {
   return reserve === null ? null : Math.min(reserve, volumeOf(pool) * MAX_RESERVE_PER_VOLUME)
 }
 
+/**
+ * The main pool (price, 24h change, chart, alerts): pools against SOL/USDC/USDT first — pools against made-up tokens
+ * report fake billions (USDC) — then the most credible money. Not the busiest pool: a $15 pool with the most trades
+ * showed SEND "-88.7 %" while its real $10k pool was flat (final calibration). Ties: more volume wins.
+ */
+function pickTopPool(pools: readonly PoolAttributes[], address: string): PoolAttributes | null {
+  const rank = (p: PoolAttributes) =>
+    [TRUSTED_QUOTES.has(otherSide(p, address) ?? '') ? 1 : 0, credibleReserve(p) ?? -1, volumeOf(p)] as const
+  return pools.reduce<PoolAttributes | null>((best, pool) => {
+    if (!best) return pool
+    const a = rank(pool)
+    const b = rank(best)
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return (a[i] ?? 0) > (b[i] ?? 0) ? pool : best
+    return best
+  }, null)
+}
+
 function sumOf(values: readonly (number | null)[]): number | null {
   const known = values.filter((v): v is number => v !== null)
   return known.length > 0 ? known.reduce((sum, v) => sum + v, 0) : null
@@ -87,7 +93,7 @@ export function tradableLiquidity(pools: readonly PoolAttributes[], address: str
   const traded = pools.filter(isTraded)
   const tradedTrusted = traded.filter((p) => TRUSTED_QUOTES.has(otherSide(p, address) ?? ''))
   if (tradedTrusted.length > 0) return sumOf(tradedTrusted.map(credibleReserve))
-  const busiest = pickTopPool(traded)
+  const busiest = pickTopPool(traded, address)
   if (busiest) return credibleReserve(busiest)
   // Pools exist but none traded: a known zero if any reserve is reported, otherwise unknown.
   return pools.some((p) => toNumber(p.reserve_in_usd) !== null) ? 0 : null
@@ -98,7 +104,13 @@ function isEstablished(info: TokenInfoAttributes, pools: readonly PoolAttributes
   const since = oldestCreatedAt(pools)
   const ageDays = since ? (now.getTime() - Date.parse(since)) / DAY_MS : 0
   const liquidity = tradableLiquidity(pools, info.address) ?? 0
-  return !!info.coingecko_coin_id && ageDays >= ESTABLISHED_MIN_DAYS && liquidity >= ESTABLISHED_MIN_LIQUIDITY_USD
+  const volume = pools.reduce((max, p) => Math.max(max, volumeOf(p)), 0)
+  return (
+    !!info.coingecko_coin_id &&
+    ageDays >= ESTABLISHED_MIN_DAYS &&
+    liquidity >= ESTABLISHED_MIN_LIQUIDITY_USD &&
+    volume >= ESTABLISHED_MIN_VOLUME_USD
+  )
 }
 
 /**
@@ -106,7 +118,8 @@ function isEstablished(info: TokenInfoAttributes, pools: readonly PoolAttributes
  * is the base side can be used for them; otherwise we would rate e.g. SOL's crash for USDC.
  */
 function pickMarketPool(pools: readonly PoolAttributes[], address: string): PoolAttributes | null {
-  return pickTopPool(pools.filter((p) => p.base_token_address === undefined || p.base_token_address === address))
+  const baseSide = pools.filter((p) => p.base_token_address === undefined || p.base_token_address === address)
+  return pickTopPool(baseSide, address)
 }
 
 function oldestCreatedAt(pools: readonly PoolAttributes[]): string | null {
@@ -142,6 +155,41 @@ export function computeRisk(signals: readonly Signal[], score: number): RiskLeve
   if (hasCriticalBad || badCount > MAX_BAD_BEFORE_HIGH || score < 45) return 'high'
   if (score >= 75 && badCount === 0 && hasEnoughData(signals)) return 'low'
   return 'medium'
+}
+
+const MAX_WARNINGS_FOR_LOW = 2
+const YOUNG_UNLISTED_DAYS = 7
+const YOUNG_UNLISTED_SUMMARY =
+  'A young token that CoinGecko has not listed yet. Most scams happen in the first days, so wait before you buy.'
+
+// Verified issuers (USDC, USDT, EURC) can mint and freeze by design; those two warnings say nothing about a scam.
+const EXPECTED_FOR_VERIFIED: ReadonlySet<Signal['id']> = new Set(['mint_authority', 'freeze_authority'])
+
+/**
+ * Why a token that scores well must still not be called "low risk" (API request J, live finding RUMORS: 38 hours old,
+ * unlisted, -42 %, $14k liquidity → "low"). A young unlisted token has not proven anything yet, and several warnings
+ * together are a warning in themselves.
+ */
+function lowBlocker(
+  info: TokenInfoAttributes,
+  signals: readonly Signal[],
+  pools: readonly PoolAttributes[],
+  now: Date,
+): 'young_unlisted' | 'many_warnings' | null {
+  const since = oldestCreatedAt(pools)
+  const ageDays = since ? (now.getTime() - Date.parse(since)) / DAY_MS : 0
+  if (!info.coingecko_coin_id && ageDays < YOUNG_UNLISTED_DAYS) return 'young_unlisted'
+  // Verified (stablecoins) and established tokens (staking, bridged, protocol tokens) hold these rights by design.
+  const rightsAreExpected = !!info.gt_verified || isEstablished(info, pools, now)
+  const warnings = signals.filter((s) => s.status === 'warn' && !(rightsAreExpected && EXPECTED_FOR_VERIFIED.has(s.id)))
+  return warnings.length > MAX_WARNINGS_FOR_LOW ? 'many_warnings' : null
+}
+
+// The number shown next to the verdict must never contradict it ("High risk" next to "78 of 100", request I).
+const MAX_SCORE: Record<RiskLevel, number> = { high: 44, medium: 74, low: 100 }
+
+function scoreForVerdict(score: number, risk: RiskLevel): number {
+  return Math.min(score, MAX_SCORE[risk])
 }
 
 const UNVERIFIED_ORIGINAL_SUMMARY =
@@ -202,12 +250,14 @@ function buildMarket(
 }
 
 export function buildSignals(info: TokenInfoAttributes, pools: readonly PoolAttributes[], now: Date): Signal[] {
+  // Big, old, listed tokens: concentrated holders and issuer rights are usually exchanges, treasuries and programs.
+  const established = isEstablished(info, pools, now)
   return [
     honeypotSignal(info),
     liquiditySignal(pools.length > 0, tradableLiquidity(pools, info.address)),
-    mintAuthoritySignal(info),
-    freezeAuthoritySignal(info),
-    topHoldersSignal(info, isEstablished(info, pools, now)),
+    mintAuthoritySignal(info, established),
+    freezeAuthoritySignal(info, established),
+    topHoldersSignal(info, established),
     developerHoldingSignal(info),
     poolAgeSignal(oldestCreatedAt(pools), now),
     priceCrashSignal(pickMarketPool(pools, info.address)),
@@ -224,24 +274,32 @@ export function buildReport(
   extras: ReportExtras = {},
 ): RiskReport {
   const signals = buildSignals(info, pools, now)
-  const score = computeScore(signals)
+  const rawScore = computeScore(signals)
   const impersonates = extras.impersonates ?? null
   const impersonationChecked = !!info.coingecko_coin_id || !!info.gt_verified || extras.impersonationChecked === true
-  const baseRisk = computeRisk(signals, score)
-  const risk = adjustForImpersonation(baseRisk, impersonates, impersonationChecked)
-  const unverifiedOriginal = !impersonates && risk !== baseRisk
+  const blocker = lowBlocker(info, signals, pools, now)
+  const baseRisk = computeRisk(signals, rawScore)
+  const cappedRisk = baseRisk === 'low' && blocker ? 'medium' : baseRisk
+  const risk = adjustForImpersonation(cappedRisk, impersonates, impersonationChecked)
+  // Would have been low, but nobody could rule out a copycat: say so first (docs/API.md promises this hint).
+  const unverifiedOriginal = !impersonates && !impersonationChecked && baseRisk === 'low'
+  const youngUnlisted = !impersonates && !unverifiedOriginal && risk === 'medium' && blocker === 'young_unlisted'
   return {
     address: info.address,
     name: cleanText(info.name, MAX_NAME),
     symbol: cleanText(info.symbol, MAX_SYMBOL),
     imageUrl: safeImageUrl(info.image_url),
     risk,
-    score,
+    score: scoreForVerdict(rawScore, risk),
     headline: buildHeadline({ risk, signals, impersonates, unverifiedOriginal, enoughData: hasEnoughData(signals) }),
-    summary: unverifiedOriginal ? UNVERIFIED_ORIGINAL_SUMMARY : summarize(risk, signals, impersonates),
+    summary: unverifiedOriginal
+      ? UNVERIFIED_ORIGINAL_SUMMARY
+      : youngUnlisted
+        ? YOUNG_UNLISTED_SUMMARY
+        : summarize(risk, signals, impersonates),
     signals,
     market: buildMarket(
-      pickTopPool(pools),
+      pickTopPool(pools, info.address),
       pickMarketPool(pools, info.address),
       oldestCreatedAt(pools),
       toNumber(info.holders?.count),

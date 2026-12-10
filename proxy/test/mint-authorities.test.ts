@@ -118,6 +118,29 @@ describe('mint authorities from the chain', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps revoked authorities for 24 h but active ones only for 10 min (final review)', async () => {
+    const cache = new Map()
+    const revoked = createMintAuthorityReader({
+      fetch: vi.fn(
+        async () => new Response(JSON.stringify(rpcAnswer(TOKEN_2022, null, null))),
+      ) as unknown as typeof fetch,
+      rpcUrl: RPC,
+      cache,
+    })
+    await revoked('NOS'.padEnd(32, '1'))
+    const active = createMintAuthorityReader({
+      fetch: vi.fn(
+        async () => new Response(JSON.stringify(rpcAnswer(TOKEN_2022, 'auth', null))),
+      ) as unknown as typeof fetch,
+      rpcUrl: RPC,
+      cache,
+    })
+    await active(PYUSD)
+    const ttl = (mint: string) => (cache.get(mint) as { expiresAt: number }).expiresAt - Date.now()
+    expect(ttl('NOS'.padEnd(32, '1'))).toBeGreaterThan(23 * 3_600_000)
+    expect(ttl(PYUSD)).toBeLessThanOrEqual(10 * 60_000)
+  })
+
   it('fills only missing fields and never overrides CoinGecko', async () => {
     const read = vi.fn(async () => ({ mintAuthority: true, freezeAuthority: true }))
     const partly = await withChainAuthorities({ ...unknownInfo, mint_authority: 'no' }, read)

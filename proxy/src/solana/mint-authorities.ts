@@ -9,6 +9,7 @@ const TOKEN_PROGRAMS = new Set([
 ])
 const RPC_TIMEOUT_MS = 5_000
 const CACHE_TTL_MS = 10 * 60 * 1000
+const REVOKED_TTL_MS = 24 * 60 * 60 * 1000
 const CACHE_MAX = 500
 
 export interface MintAuthorities {
@@ -102,7 +103,9 @@ export function createMintAuthorityReader(options: ReaderOptions): MintAuthority
     // Only real answers are cached. A remembered "nothing found" once hid a bug for a whole calibration run.
     if (options.cache && value) {
       if (options.cache.size >= CACHE_MAX) options.cache.delete(options.cache.keys().next().value as string)
-      options.cache.set(mint, { expiresAt: Date.now() + CACHE_TTL_MS, value })
+      // A revoked authority can never be restored, so that answer stays valid; active ones may be revoked later.
+      const revoked = !value.mintAuthority && !value.freezeAuthority
+      options.cache.set(mint, { expiresAt: Date.now() + (revoked ? REVOKED_TTL_MS : CACHE_TTL_MS), value })
     }
     return value
   }

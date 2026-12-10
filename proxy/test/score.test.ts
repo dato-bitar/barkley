@@ -67,6 +67,53 @@ describe('liquidity from trusted pairs (calibration run 2, 09.12.2026)', () => {
       quote_token_address: quote,
     })
 
+  it('picks the main pool by credible money, not by trade count (SEND: a $15 pool showed -88.7 %)', () => {
+    const tinyBusy = pool({
+      ...paired('tiny', '15', '124', bonk.address, SOL),
+      price_change_percentage: { h24: '-88.66' },
+    })
+    const real = pool({
+      ...paired('real', '10304', '72', bonk.address, SOL),
+      price_change_percentage: { h24: '-1.04' },
+    })
+    const report = buildReport(bonk, [tinyBusy, real], NOW)
+    expect(report.market.topPoolAddress).toBe('real')
+    expect(signal(report, 'price_crash').status).toBe('good')
+  })
+
+  it('prefers a pool against SOL/USDC/USDT over a pool against a made-up token, however big it looks', () => {
+    const usdc = token({ address: USDC })
+    const fake = paired('fake', '9788646768', '133243', FAKE_QUOTE, USDC)
+    const real = paired('real', '14732452', '81094066', SOL, USDC)
+    expect(buildReport(usdc, [fake, real], NOW).market.topPoolAddress).toBe('real')
+  })
+
+  it('keeps LIBRA red even when its dead pools trade a few dollars again (final calibration)', () => {
+    const libra = token({
+      gt_score: 43,
+      holders: { count: 60_000, distribution_percentage: { top_10: '98.8' } },
+      pool_created_at: undefined,
+    } as Partial<TokenInfoAttributes>)
+    const pools = [
+      pool({ ...paired('live', '2619', '57', bonk.address, SOL), pool_created_at: '2025-02-14T00:00:00Z' }),
+      pool({
+        ...paired('stale-usdc', '20063902', '1000', bonk.address, USDC),
+        pool_created_at: '2025-02-14T00:00:00Z',
+      }),
+      pool({ ...paired('stale-sol', '185005', '400', bonk.address, SOL), pool_created_at: '2025-02-14T00:00:00Z' }),
+    ]
+    const report = buildReport(libra, pools, NOW)
+    expect(signal(report, 'top_holders').status).toBe('bad')
+    expect(report.risk).toBe('high')
+  })
+
+  it('treats 90 %+ in ten wallets as a critical red flag, even for "verified" tokens (LIBRA is verified)', () => {
+    const concentrated = token({ gt_verified: true, holders: { count: 50, distribution_percentage: { top_10: '95' } } })
+    const report = buildReport(concentrated, bonkPoolList, NOW)
+    expect(signal(report, 'top_holders')).toMatchObject({ status: 'bad', critical: true })
+    expect(report.risk).toBe('high')
+  })
+
   it('sums all pools against SOL/USDC/USDT instead of trusting one small busy pool (STEP: $17 vs $26k)', () => {
     const report = buildReport(
       bonk,
@@ -149,9 +196,20 @@ describe('liquidity from trusted pairs (calibration run 2, 09.12.2026)', () => {
 })
 
 describe('calibration against live data (09.12.2026)', () => {
-  it('ignores fake pools with huge reserves but little trading (seen on USDC)', () => {
-    const fake = pool({ address: 'fake', reserve_in_usd: '9788646768', volume_usd: { h24: '133243' } })
-    const real = pool({ address: 'real', reserve_in_usd: '14732452', volume_usd: { h24: '81094066' } })
+  it('ignores fake pools with huge reserves against made-up tokens (seen on USDC)', () => {
+    const sides = (base: string, quote: string) => ({ base_token_address: base, quote_token_address: quote })
+    const fake = pool({
+      address: 'fake',
+      reserve_in_usd: '9788646768',
+      volume_usd: { h24: '133243' },
+      ...sides('GRAMfakeQuoteToken111111111111111111111111', bonk.address),
+    })
+    const real = pool({
+      address: 'real',
+      reserve_in_usd: '14732452',
+      volume_usd: { h24: '81094066' },
+      ...sides(bonk.address, 'So11111111111111111111111111111111111111112'),
+    })
     const report = buildReport(bonk, [fake, real], NOW)
     expect(report.market.topPoolAddress).toBe('real')
     expect(report.market.liquidityUsd).toBe(14_732_452)
@@ -440,9 +498,109 @@ describe('missing data (review fix)', () => {
       gt_score: null,
     })
     const report = buildReport(noSafetyData, bonkPoolList, NOW)
-    expect(report.score).toBeGreaterThanOrEqual(75)
+    // The known signals alone look fine, but the verdict is capped — and the score follows the verdict (request I).
     expect(report.risk).toBe('medium')
+    expect(report.score).toBeLessThanOrEqual(74)
     expect(report.summary).toMatch(/Not enough data/)
+  })
+})
+
+describe('score matches the verdict (API request I)', () => {
+  it('caps the score at 44 when a critical red flag forces high risk (RUMORS: "High risk" next to 78)', () => {
+    const crash = pool({ price_change_percentage: { h24: '-86' } })
+    const report = buildReport(bonk, [crash], NOW)
+    expect(report.risk).toBe('high')
+    expect(report.score).toBeLessThanOrEqual(44)
+  })
+
+  it('caps the score at 74 when the verdict is medium', () => {
+    const report = buildReport(token({ coingecko_coin_id: null, gt_verified: false }), bonkPoolList, NOW)
+    expect(report.risk).toBe('medium') // unlisted + unchecked copycat status
+    expect(report.score).toBeLessThanOrEqual(74)
+  })
+
+  it('leaves low-risk scores alone', () => {
+    expect(buildReport(bonk, bonkPoolList, NOW).score).toBeGreaterThanOrEqual(75)
+  })
+})
+
+describe('no "low risk" for young unlisted or many-warning tokens (API request J)', () => {
+  const ago = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString()
+
+  it('caps an unlisted token younger than 7 days at medium (RUMORS: 38 h old, -42 %, $14k)', () => {
+    const rumors = token({ coingecko_coin_id: null, gt_verified: false })
+    const report = buildReport(rumors, [pool({ pool_created_at: ago(38) })], NOW, { impersonationChecked: true })
+    expect(report.risk).not.toBe('low')
+  })
+
+  it('explains a young, clean-looking unlisted token as young (copycat check done)', () => {
+    const young = token({
+      coingecko_coin_id: null,
+      gt_verified: false,
+      gt_score: 75,
+      holders: { count: 5_000, distribution_percentage: { top_10: '20' } },
+    })
+    const report = buildReport(young, [pool({ pool_created_at: ago(24 * 3) })], NOW, { impersonationChecked: true })
+    expect(report.risk).toBe('medium')
+    expect(report.summary).toMatch(/young token/i)
+  })
+
+  it('puts the copycat hint first when the copycat check could not run (final review)', () => {
+    const young = token({
+      coingecko_coin_id: null,
+      gt_verified: false,
+      gt_score: 75,
+      holders: { count: 5_000, distribution_percentage: { top_10: '20' } },
+    })
+    const report = buildReport(young, [pool({ pool_created_at: ago(24 * 3) })], NOW)
+    expect(report.risk).toBe('medium')
+    expect(report.summary).toMatch(/could not check that it is not a copy/)
+    expect(report.score).toBeLessThanOrEqual(74)
+  })
+
+  it('allows low risk for an unlisted token once it has traded for more than 7 days', () => {
+    const settled = token({
+      coingecko_coin_id: null,
+      gt_verified: false,
+      gt_score: 75,
+      holders: { count: 50_000, distribution_percentage: { top_10: '20' } },
+    })
+    const report = buildReport(settled, [pool({ pool_created_at: ago(24 * 30) })], NOW, { impersonationChecked: true })
+    expect(report.risk).toBe('low')
+  })
+
+  it('caps a token with three or more warnings at medium', () => {
+    const report = buildReport(
+      token({ holders: { count: 900, distribution_percentage: { top_10: '50' } }, gt_score: 45 }),
+      [pool({ reserve_in_usd: '50000', volume_usd: { h24: '20000' }, pool_created_at: ago(24 * 400) })],
+      NOW,
+    )
+    expect(report.signals.filter((s) => s.status === 'warn').length).toBeGreaterThanOrEqual(3)
+    expect(report.risk).toBe('medium')
+  })
+
+  it('does not count mint/freeze warnings of verified tokens: stablecoins like USDC stay low', () => {
+    const usdcLike = token({ mint_authority: 'yes', freeze_authority: 'yes', gt_verified: true })
+    const report = buildReport(usdcLike, bonkPoolList, NOW)
+    expect(report.risk).toBe('low')
+  })
+
+  it('does not count mint/freeze warnings of established tokens either (final review: MSOL, RENDER, ATLAS)', () => {
+    // mSOL: a staking program holds the mint authority by design; listed, old, deep pools.
+    const msolLike = token({
+      mint_authority: 'yes',
+      gt_verified: false,
+      holders: { count: 90_000, distribution_percentage: { top_10: '37' } },
+      gt_score: 35,
+    })
+    const deepOldPool = pool({
+      pool_created_at: ago(24 * 900),
+      reserve_in_usd: '2000000',
+      volume_usd: { h24: '400000' },
+    })
+    const report = buildReport(msolLike, [deepOldPool], NOW)
+    expect(report.signals.filter((s) => s.status === 'warn').map((s) => s.id)).toContain('mint_authority')
+    expect(report.risk).toBe('low')
   })
 })
 

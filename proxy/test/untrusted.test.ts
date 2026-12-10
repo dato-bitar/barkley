@@ -20,6 +20,13 @@ describe('cleanText (security audit #5)', () => {
     expect(cleanText('Doge 🐶 ドージ', 64)).toBe('Doge 🐶 ドージ')
   })
 
+  it('never cuts an emoji in half when shortening (final review)', () => {
+    const shortened = cleanText('🐶'.repeat(40), 16) ?? ''
+    expect(Array.from(shortened)).toHaveLength(16)
+    // encodeURIComponent throws on a half emoji (lone surrogate).
+    expect(() => encodeURIComponent(shortened)).not.toThrow()
+  })
+
   it('returns null for empty or non-string input', () => {
     expect(cleanText('​​', 64)).toBeNull()
     expect(cleanText(null, 64)).toBeNull()

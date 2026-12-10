@@ -62,11 +62,18 @@ describe('worker routing', () => {
     expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(3)
   })
 
-  it('also charges the global bucket, keyed for everyone alike', async () => {
-    const global = { limit: vi.fn(async () => ({ success: false })) } as unknown as RateLimit
-    const result = await call('/v1/health', undefined, env({ GLOBAL_LIMITER: global }))
-    expect(result.status).toBe(429)
+  it('charges the shared quota only for valid requests that reach CoinGecko (final review)', async () => {
+    const exhausted = () => ({ limit: vi.fn(async () => ({ success: false })) }) as unknown as RateLimit
+    const global = exhausted()
+    // Valid report: needs the shared quota, which is exhausted.
+    expect((await call(`/v1/token/${BONK}`, undefined, env({ GLOBAL_LIMITER: global }))).status).toBe(429)
     expect((global.limit as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toEqual({ key: 'coingecko' })
+    // Health and invalid input never touch the shared quota, so junk traffic cannot lock real users out.
+    const untouched = exhausted()
+    expect((await call('/v1/health', undefined, env({ GLOBAL_LIMITER: untouched }))).status).toBe(200)
+    expect((await call('/v1/token/not-a-mint', undefined, env({ GLOBAL_LIMITER: untouched }))).status).toBe(400)
+    expect((await call('/v1/radar?list=hot', undefined, env({ GLOBAL_LIMITER: untouched }))).status).toBe(400)
+    expect((untouched.limit as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0)
   })
 
   it('handles CORS preflight without touching CoinGecko', async () => {
