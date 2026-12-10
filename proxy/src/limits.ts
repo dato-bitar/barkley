@@ -58,11 +58,18 @@ export function createBudget(env: RateLimitBindings, ip: string | null): Budget 
 
 /**
  * Reads a JSON body but stops as soon as it grows beyond `maxBytes`, whatever Content-Length claims
- * (it may be missing, wrong or chunked). Returns null for oversized or invalid bodies.
+ * (it may be missing, wrong or chunked). Returns null for oversized or invalid bodies; `onTooBig` tells the two apart.
  */
-export async function readJsonCapped(request: Request | Response, maxBytes: number): Promise<unknown> {
+export async function readJsonCapped(
+  request: Request | Response,
+  maxBytes: number,
+  onTooBig?: () => void,
+): Promise<unknown> {
   const declared = Number(request.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > maxBytes) return null
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    onTooBig?.()
+    return null
+  }
   if (!request.body) return null
   const reader = request.body.getReader()
   const chunks: Uint8Array[] = []
@@ -74,6 +81,7 @@ export async function readJsonCapped(request: Request | Response, maxBytes: numb
       total += value.byteLength
       if (total > maxBytes) {
         await reader.cancel()
+        onTooBig?.()
         return null
       }
       chunks.push(value)

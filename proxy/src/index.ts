@@ -51,8 +51,8 @@ const radarCache = new Map<string, RadarCacheEntry>()
 const authorityCache: NonNullable<ReaderOptions['cache']> = new Map()
 const rpcOutage = { until: 0 }
 const holdingsCache: NonNullable<HoldingsOptions['cache']> = new Map()
-// Two RPC calls (Token + Token-2022). Charged to the shared quota too, which also keeps the RPC plan's limits safe.
-const HOLDINGS_COST = 2
+// Three RPC calls (Token, Token-2022, SOL balance). Charged to the shared quota too, which keeps the RPC plan safe.
+const HOLDINGS_COST = 3
 const coingeckoBackoff = { until: 0 }
 
 const TOO_MANY = 'Slow down a little and try again in a minute.'

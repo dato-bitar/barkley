@@ -126,16 +126,29 @@ Explorer-Link: `https://solscan.io/tx/<txHash>`.
 - Explorer-Link pro Wallet: `https://solscan.io/account/<address>`.
 
 ### `GET /v1/holdings?owner=<Wallet-Adresse>` → `WalletHoldings`
-Token-Bestände einer Wallet über die private Solana-RPC des Servers (Token + Token-2022). Ersetzt den direkten
-RPC-Aufruf im Handy (Request K).
+Token-Bestände, SOL-Guthaben und offene Freigaben einer Wallet über die private Solana-RPC des Servers (Token +
+Token-2022). Ersetzt den direkten RPC-Aufruf im Handy (Request K).
 ```jsonc
-{ "owner": "…", "items": [{ "mint": "EPjF…Dt1v", "amount": 12.5 }], "truncated": false }
+{ "owner": "…", "solBalance": 1.25,
+  "items": [{ "mint": "EPjF…Dt1v", "amount": 12.5 }],
+  "approvals": [{ "mint": "EPjF…Dt1v", "tokenAccount": "7UX2…oDUi", "delegate": "9WzD…AWWM",
+                  "approvedAmount": 1000, "unlimited": false, "balance": 5, "frozen": false }],
+  "approvalsTruncated": false, "truncated": false }
 ```
 - `amount` ist schon durch `decimals` geteilt; mehrere Konten desselben Tokens sind addiert; leere Konten fehlen.
 - Sortiert nach Menge absteigend, höchstens **100** Einträge; `truncated: true`, wenn die Wallet mehr hat.
-- 45 s Cache pro Wallet. Kostet 2 Rate-Limit-Einheiten. **400** bei ungültiger Adresse, **502** wenn die RPC nicht
-  antwortet oder die Antwort riesig ist (> 1 MB, also Spam-Wallets mit über ~2.000 Token-Konten) → App zeigt Fehler mit „Erneut versuchen“.
-- Die Wallet-Adresse wird nicht geloggt und nirgends gespeichert (nur 45 s im Arbeitsspeicher).
+- `solBalance` in SOL (nicht Lamports); `null`, wenn nur dieser Wert gerade nicht lesbar war (Tokens kommen trotzdem).
+- `approvals`: offene Freigaben (SPL „approve“) **pro Token-Konto**, Konten mit Guthaben zuerst, max. 100
+  (`approvalsTruncated`). **Sofort gefährdet ist `balance`**, später eingehende Tokens bis `approvedAmount`.
+  `unlimited: true` = „unbegrenzt“ anzeigen, nicht die Riesenzahl. `frozen`: vom Herausgeber eingefroren, gilt
+  wieder nach dem Auftauen. Auch leere Konten stehen drin (künftige Einzahlungen).
+- **Leere Liste ≠ sicher:** Token-2022-Tokens können einen dauerhaften Berechtigten im Token selbst haben (nicht am
+  Konto sichtbar). Die App darf daher nie „alles sicher“ sagen, nur „keine offenen Freigaben gefunden“.
+- Entziehen („revoke“) muss die Wallet des Nutzers selbst signieren — reine App-Sache.
+- 20 s Cache pro Wallet (nach einem Revoke schnell aktuell). Kostet 3 Rate-Limit-Einheiten. **400** bei ungültiger Adresse. **422** = Wallet zu groß zum Auflisten
+  (> 1 MB Antwort, ~2.000+ Token-Konten — fast immer Trading-Bots) → Hinweis ohne „Erneut versuchen“. **502** = RPC
+  gerade nicht erreichbar → Fehler mit „Erneut versuchen“.
+- Die Wallet-Adresse wird nicht geloggt und nirgends gespeichert (nur 20 s im Arbeitsspeicher).
 
 ### `GET /v1/radar?list=new|trending` → `Radar`
 Neue bzw. trendende Solana-Tokens mit fertigem Urteil — **ein** Aufruf reicht.
@@ -219,6 +232,7 @@ Für die Seitenplanung. Wunsch → `API-REQUESTS.md`.
 |---|---|
 | 09.12.2026 | v1: health, token, search, chart, tokens (batch) |
 | 10.12.2026 | Neu: `headline` (Request H, ≤ 70 Zeichen). Rechte-Lookup aus der Chain cacht nur noch echte Antworten. |
+| 10.12.2026 | Holdings um `solBalance` und `approvals` (Freigaben pro Token-Konto) erweitert; kostet 3 Einheiten. |
 | 10.12.2026 | **Request K:** `GET /v1/holdings?owner=` — Wallet-Bestände über die private RPC (Helius). Live gegen die offizielle Solana-RPC verglichen: identisch. |
 | 10.12.2026 | Review der Kalibrierung: Rug-Alarm erst, wenn die nächste Prüfung ihn bestätigt (`rugSuspect`; neue Pools werden manchmal Minuten später gelistet — kein Fehlalarm bei Umzug). Rug-Alarm auch dann, wenn der leergeräumte Pool nicht mehr Haupt-Pool ist (neues Snapshot-Feld `poolsLiquidityUsd`, opak, alte Snapshots gehen weiter); kein Alarm, wenn das Geld nur in einen neuen Pool umzieht. Haupt-Pool: gehandelte Pools zuerst. App: keine Änderung nötig. |
 | 10.12.2026 | Finale Kalibrierung: Haupt-Pool = Pool gegen SOL/USDC/USDT mit dem meisten glaubwürdigen Geld (nicht der umsatzstärkste — Fake-Crash bei SEND). ≥ 90 % bei den Top 10 ist immer kritisch (auch bei „verified“ — LIBRA ist verified). „Etabliert“ braucht zusätzlich ≥ $25k Tagesvolumen. |

@@ -22,11 +22,12 @@ const checks = [
   [
     'holdings: wallet balances via the private RPC (request K)',
     async () => {
-      // The BONK mint as "owner": a valid address with no token accounts, so the answer is stable.
+      // The BONK mint as "owner": a valid address (people send tokens to it by mistake); only the shape is checked.
       const r = await api(`/v1/holdings?owner=${BONK}`)
       const bad = await api('/v1/holdings?owner=nope')
       const d = r.body?.data
-      const okShape = r.status === 200 && Array.isArray(d?.items) && typeof d?.truncated === 'boolean'
+      const okShape =
+        r.status === 200 && Array.isArray(d?.items) && Array.isArray(d?.approvals) && 'solBalance' in (d ?? {})
       return [okShape && bad.status === 400, `${d?.items?.length} items, invalid owner → ${bad.status}`, r.ms]
     },
   ],

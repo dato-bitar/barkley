@@ -9,9 +9,16 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 - Status: offen (Frontend)
 - `GET /v1/holdings?owner=<address>` → `{ owner, items: [{ mint, amount }], truncated }`. Typen: `Holding`,
   `WalletHoldings` aus `@shared/types` (die `Holding`-Form ist dieselbe wie heute in `use-wallet-holdings.ts`).
-- Umstellen: `fetchHoldings` ruft den Proxy auf statt `mainnetRpc.getTokenAccountsByOwner`. Fehler wie bei den
-  anderen Endpunkten (502 → ErrorState mit Retry). Server-Cache 45 s; `staleTime: 60_000` kann bleiben.
+- Umstellen: `fetchHoldings` ruft den Proxy auf statt `mainnetRpc.getTokenAccountsByOwner`. Fehler: 502 → ErrorState mit Retry;
+  **422** → „Diese Wallet hat zu viele Tokens, um sie hier anzuzeigen“ (ohne Retry — wird nicht kleiner). Server-Cache 20 s; `staleTime` am besten ≤ 30 s (nach einem Revoke).
 - Die App kürzt danach wie bisher auf `MAX_HOLDINGS` (20); der Server liefert bis 100, nach Menge sortiert.
+- **Schon vorab gebaut (Wunsch des Nutzers):** `solBalance` (in SOL, `null` = gerade unbekannt → „–“ zeigen) und
+  `approvals: [{ mint, tokenAccount, delegate, approvedAmount, unlimited, balance, frozen }]` = offene Freigaben pro
+  Token-Konto (Typ `TokenApproval`), dazu `approvalsTruncated`. Formulierung für Laien: „Kann sofort X nehmen
+  (`balance`) und künftig bis Y (`approvedAmount`, bei `unlimited`: unbegrenzt)“.
+- **Wichtig:** Leere `approvals` heißt nicht „sicher“ (Token-2022 kann Berechtigte im Token selbst haben) → Text
+  „Keine offenen Freigaben gefunden“, nie „Alles sicher“. Ein „Freigabe entziehen“-Knopf müsste die
+  Revoke-Transaktion über die Wallet (MWA) signieren lassen. Server-Cache jetzt 20 s.
 - Wichtig: Die öffentliche PublicNode-RPC **blockiert** diese Abfrage komplett — nach der Umstellung braucht die App
   für Bestände keine öffentliche RPC mehr.
 

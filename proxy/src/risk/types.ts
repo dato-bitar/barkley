@@ -146,10 +146,36 @@ export interface Holding {
   amount: number
 }
 
+/**
+ * Someone else may spend from this token account (an SPL "approve"). Right now at most `balance` is at risk; later
+ * deposits up to `approvedAmount` too. An empty approval list does NOT mean nobody can move the tokens: Token-2022
+ * tokens can carry a permanent delegate on the token itself, which is not visible on the account.
+ */
+export interface TokenApproval {
+  mint: string
+  tokenAccount: string
+  /** The address allowed to spend. */
+  delegate: string
+  /** Approved amount, already divided by decimals. Meaningless when `unlimited`. */
+  approvedAmount: number
+  /** "Approve unlimited" (u64::MAX): show it as unlimited, not as a 13-digit number. */
+  unlimited: boolean
+  /** Tokens in this account right now — what the delegate could take immediately. */
+  balance: number
+  /** Frozen by the token issuer: nothing can move until it is thawed, then the approval applies again. */
+  frozen: boolean
+}
+
 export interface WalletHoldings {
   owner: string
+  /** In SOL (not lamports); null when the balance could not be read this time. */
+  solBalance: number | null
   /** Largest amount first, empty accounts left out, one entry per token. */
   items: Holding[]
+  /** Open approvals per token account, also on empty accounts; money at stake first (max. 100). */
+  approvals: TokenApproval[]
+  /** True when there were more than 100 approvals and the list was cut. */
+  approvalsTruncated: boolean
   /** True when the wallet holds more than 100 tokens and the list was cut. */
   truncated: boolean
 }

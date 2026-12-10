@@ -157,12 +157,16 @@ describe('worker routing', () => {
     expect((await call('/v1/tokens', { method: 'POST', body: '{not json' })).status).toBe(400)
   })
 
-  it('routes wallet holdings to the private RPC and charges 2 units (request K)', async () => {
+  it('routes wallet holdings to the private RPC and charges 3 units (request K)', async () => {
     const e = env({ SOLANA_RPC_URL: 'https://rpc.test' })
     const wallet = '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1'
     const result = await call(`/v1/holdings?owner=${wallet}`, undefined, e)
-    expect(result).toMatchObject({ status: 200, body: { data: { owner: wallet, items: [], truncated: false } } })
-    expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(2)
+    expect(result).toMatchObject({
+      status: 200,
+      body: { data: { owner: wallet, items: [], approvals: [], approvalsTruncated: false, truncated: false } },
+    })
+    expect(result.body?.data).toHaveProperty('solBalance')
+    expect((e.RATE_LIMITER?.limit as ReturnType<typeof vi.fn>).mock.calls.length).toBe(3)
     expect(fetchStub.mock.calls.every(([url]) => String(url) === 'https://rpc.test')).toBe(true)
     fetchStub.mockClear()
     expect((await call('/v1/holdings?owner=nope', undefined, e)).status).toBe(400)
