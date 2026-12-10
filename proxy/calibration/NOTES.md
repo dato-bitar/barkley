@@ -37,3 +37,5 @@ accepted as red, QUANT relabelled, headline shipped. Findings of the final run a
 - The calibration's symbol search had picked a different "LIBRA" (libra-4) → the rugged one is pinned by address.
 - **USDS** stayed yellow: PublicNode answered Cloudflare with 429 under the calibration's load, so its rights stayed
   unknown (honest, never green by mistake). For reliable answers set a private RPC: `npx wrangler secret put SOLANA_RPC_URL`.
+- **With a private RPC** (Helius, set as secret on 10.12. evening): **65/65 as expected**, no token with unknown
+  mint/freeze rights, 13/13 smoke checks. This is the submitted state (`results-final.md`).
