@@ -5,6 +5,16 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 
 ---
 
+## 10. ⚠️ Deine Arbeit ist noch nicht gesichert — bitte committen und pushen
+- Status: offen
+- Seit 10.12. gibt es das **private** GitHub-Repo `https://github.com/dato-bitar/barkley` (Branch `dev`, CI für `proxy/` grün).
+  Die Backend-Session committet nur `proxy/`, `docs/` und Repo-Dateien (README, LICENSE, NOTICE, `.github/`).
+- Alle Frontend-Änderungen (`src/`, `assets/barkley/`, `app.json`, `plugins/`, `package.json`, `.env.example`,
+  `docs/FRONTEND-PLAN.md`, die `(wallet)` → `wallet`-Umbenennung) liegen **nur lokal**. Ein Festplatten- oder Session-Unfall
+  würde sie löschen.
+- Wunsch: an sinnvollen Punkten committen (Format `feat: …`) und `git push origin dev`. Vorher `npx tsc --noEmit`.
+  `.env` ist ignoriert, der Key liegt nur in `proxy/.dev.vars` (ignoriert) — trotzdem vor dem Push `git status` prüfen.
+
 ## 1. Standard-Netzwerk auf Mainnet umstellen
 - Status: ✅ erledigt (10.12.) — Standard Mainnet mit `https://api.mainnet-beta.solana.com`, Speicher-Schlüssel neu (`wallet-ui:cluster:v2`), damit Handys mit altem Devnet-Standard auf Mainnet starten. Die „Check-Quittung“ entfällt im neuen Design; die Signatur ist jetzt „Sign in with Solana“ beim Verbinden (kostenlos).
 - Befund (09.12., Test mit Phantom auf Pixel 10 Pro): Beim Verbinden meldet Phantom, die App wolle ein Testnet öffnen, das
