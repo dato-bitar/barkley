@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Bark } from '@/features/barkley/data-access/barkley-api'
+import type { Bark, RiskLevel, RiskReport } from '@/features/barkley/data-access/barkley-api'
 import type { InboxBark, RecentCheck, WatchedToken } from '@/features/barkley/data-access/local-store'
-import { alertSubtitle, leftColumn, walletAlerts, walletHeadline } from '@/features/barkley/util/home-view'
+import { alertSubtitle, homeWallet, leftColumn, walletAlerts, walletHeadline } from '@/features/barkley/util/home-view'
+import type { WalletToken } from '@/features/barkley/util/wallet-view'
 
 const NOW = Date.parse('2026-12-10T12:00:00Z')
 
@@ -127,5 +128,43 @@ describe('leftColumn', () => {
 
   it('is empty for a brand-new user', () => {
     expect(leftColumn([], [])).toBeNull()
+  })
+})
+
+/** A held token: a verdict (or null for "CoinGecko has no data") and what it is worth. */
+function token(mint: string, risk: RiskLevel | null, valueUsd: number | null): WalletToken {
+  return {
+    amount: 1,
+    item: risk
+      ? { error: null, mint, report: { risk } as RiskReport }
+      : { error: 'No CoinGecko data', mint, report: null },
+    mint,
+    valueUsd,
+    verdict: risk ?? 'unknown',
+  }
+}
+
+describe('homeWallet', () => {
+  it('leaves airdrop junk out of the sentence, as the wallet page does', () => {
+    const tokens = [token('a', 'low', 120), token('b', 'high', 0.01), token('c', null, null), token('d', 'high', null)]
+    expect(homeWallet(tokens).headline).toEqual({ big: null, text: 'All 1 of your token looks fine' })
+  })
+
+  it('still counts a High risk token that holds real money', () => {
+    const summary = homeWallet([token('a', 'high', 50), token('b', 'low', 10), token('c', 'high', 0.2)])
+    expect(summary.headline).toEqual({ big: '1', text: 'of your 2 tokens is High risk' })
+    expect(summary.counts).toEqual({ high: 1, low: 1, medium: 0, unknown: 0 })
+  })
+
+  it('says so when the wallet holds nothing but junk', () => {
+    expect(homeWallet([token('a', 'high', 0), token('b', null, null)]).headline).toEqual({
+      big: null,
+      text: 'No real tokens, only airdrop junk',
+    })
+  })
+
+  it('watches every token except the junk', () => {
+    const failed: WalletToken = { ...token('e', null, null), item: { error: 'timeout', mint: 'e', report: null } }
+    expect(homeWallet([token('a', 'medium', 5), token('b', 'high', 0), failed]).watched).toEqual(['a', 'e'])
   })
 })

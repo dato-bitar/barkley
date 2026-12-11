@@ -4,8 +4,7 @@
 import type { Address } from '@solana/kit'
 import { type Href, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StyleSheet, View } from 'react-native'
 
 import { emptyAccountsSolBack, isClosable } from '@/features/barkley/data-access/cleanup-plan'
 import { useTokenReports } from '@/features/barkley/data-access/use-barkley-queries'
@@ -33,18 +32,12 @@ import {
   walletTokens,
   walletTotalUsd,
 } from '@/features/barkley/util/wallet-view'
-import { AppText, Button, ErrorState, SkeletonSection } from '@/features/ui'
+import { AppText, Button, ErrorState, PullPart, PullScroll, SkeletonSection } from '@/features/ui'
 import { inkInset, visibleGap } from '@/features/ui/ink'
-import { color, size, space } from '@/features/ui/theme'
+import { color, space } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
 
 type OpenSheet = 'none' | 'switch' | 'revoke' | 'cleanup'
-
-/** Room under the content for the floating dock. */
-function useDockPad(): number {
-  const insets = useSafeAreaInsets()
-  return size.dock + space.page + insets.bottom + space.section
-}
 
 /** The card's place while the verdicts are still coming in: the same shape, without a colour. */
 const CARD_HEIGHT = 150
@@ -61,7 +54,6 @@ function Guard({
   own: boolean
 }) {
   const router = useRouter()
-  const dockPad = useDockPad()
   const [drawer, setDrawer] = useState(false)
   const [sheet, setSheet] = useState<OpenSheet>('none')
   const [cleaned, setCleaned] = useState<CleanupResult | null>(null)
@@ -97,15 +89,10 @@ function Guard({
 
   return (
     <View style={styles.page}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: dockPad }}
-        refreshControl={
-          <RefreshControl
-            onRefresh={refresh}
-            refreshing={holdings.isFetching || reports.isFetching}
-            tintColor={color.ink}
-          />
-        }
+      <PullScroll
+        contentContainerStyle={{ paddingBottom: space.section }}
+        onRefresh={refresh}
+        refreshing={holdings.isFetching || reports.isFetching}
         style={styles.page}
       >
         <WalletHead
@@ -138,21 +125,25 @@ function Guard({
             <ErrorState onRetry={refresh} text={uncheckedText(unchecked.length)} title="Barkley lost the scent" />
           ) : real.length === 0 ? (
             <>
-              <WalletEmptyCard junkOnly={junk.length > 0} />
+              <PullPart order={1}>
+                <WalletEmptyCard junkOnly={junk.length > 0} />
+              </PullPart>
               {chores ? (
-                <View style={styles.chore}>
+                <PullPart order={2} style={styles.chore}>
                   <CleanupChore empty={empty} junkCount={junk.length} onPress={() => setSheet('cleanup')} />
-                </View>
+                </PullPart>
               ) : null}
             </>
           ) : (
             <>
-              <WalletVerdictCard
-                count={level === 'low' ? real.length : listed.length}
-                level={level}
-                total={real.length}
-              />
-              <View style={styles.list}>
+              <PullPart order={1}>
+                <WalletVerdictCard
+                  count={level === 'low' ? real.length : listed.length}
+                  level={level}
+                  total={real.length}
+                />
+              </PullPart>
+              <PullPart order={2} style={styles.list}>
                 {listed.length > 0 ? (
                   <WalletTokenRows onOpen={(mint) => router.push(`/wallet/token/${mint}` as Href)} tokens={listed} />
                 ) : null}
@@ -161,22 +152,22 @@ function Guard({
                   onPress={() => router.push(`/wallet/tokens?owner=${owner}` as Href)}
                   variant="text"
                 />
-              </View>
+              </PullPart>
               {/* No row at all when there is no approval: an empty list is not proof of safety. */}
               {approvals.length > 0 ? (
-                <View style={styles.chore}>
+                <PullPart order={3} style={styles.chore}>
                   <RevokeChore count={approvals.length} onPress={() => setSheet('revoke')} />
-                </View>
+                </PullPart>
               ) : null}
               {chores ? (
-                <View style={styles.junk}>
+                <PullPart order={4} style={styles.junk}>
                   <CleanupChore empty={empty} junkCount={junk.length} onPress={() => setSheet('cleanup')} />
-                </View>
+                </PullPart>
               ) : null}
             </>
           )}
 
-          <View style={styles.foot}>
+          <PullPart order={5} style={styles.foot}>
             {checkedAt > 0 && !error ? (
               <AppText color={color.muted} style={styles.centred} variant="caption">
                 {`Checked ${timeAgo(new Date(checkedAt).toISOString())}. Pull down to refresh.`}
@@ -193,9 +184,9 @@ function Guard({
               </AppText>
             ) : null}
             <CoinGeckoCredit />
-          </View>
+          </PullPart>
         </View>
-      </ScrollView>
+      </PullScroll>
 
       <SideDrawer onClose={() => setDrawer(false)} open={drawer} />
       <WalletSwitchSheet onClose={() => setSheet('none')} open={sheet === 'switch'} />

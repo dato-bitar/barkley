@@ -1,4 +1,5 @@
-// Every tappable thing goes through here: 48 hit area, 120 ms press to 96 %, 260 ms spring back, still with reduce motion.
+// Every tappable thing goes through here: 48 hit area, 120 ms press to 96 %, 260 ms spring back, still with reduce motion,
+// and the click you feel when the tap lands.
 import type { ReactNode } from 'react'
 import { useCallback, useState } from 'react'
 import { Pressable, type AccessibilityRole, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
@@ -11,6 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
+import { haptic } from '@/features/ui/haptics'
 import { motion, pressedScale, size } from '@/features/ui/theme'
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
@@ -74,6 +76,16 @@ export function Tap({
     press.set(withSpring(0, { dampingRatio: SPRING_DAMPING, duration: motion.release }))
   }, [press])
 
+  // Felt on release, not on touch down: a finger that starts a scroll on a row must not click.
+  const tap = useCallback(() => {
+    haptic.press()
+    onPress?.()
+  }, [onPress])
+  const longPress = useCallback(() => {
+    haptic.longPress()
+    onLongPress?.()
+  }, [onLongPress])
+
   const grow = Math.max(0, (size.tap - box.width) / 2)
   const tall = Math.max(0, (size.tap - box.height) / 2)
 
@@ -86,8 +98,8 @@ export function Tap({
       disabled={disabled}
       hitSlop={{ bottom: tall, left: grow, right: grow, top: tall }}
       onLayout={onLayout}
-      onLongPress={onLongPress}
-      onPress={onPress}
+      onLongPress={onLongPress ? longPress : undefined}
+      onPress={onPress ? tap : undefined}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       style={[background === undefined ? null : { backgroundColor: background }, style, animated]}

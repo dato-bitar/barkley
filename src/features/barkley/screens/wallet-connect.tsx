@@ -37,10 +37,7 @@ export function WalletConnect({
   const insets = useSafeAreaInsets()
 
   return (
-    <ScrollView
-      contentContainerStyle={{ paddingBottom: size.dock + space.page + insets.bottom + space.section }}
-      style={styles.page}
-    >
+    <ScrollView contentContainerStyle={{ paddingBottom: space.section }} style={styles.page}>
       <StatusBar style="dark" />
       <View style={[styles.body, { paddingTop: insets.top }]}>
         <View style={styles.top}>

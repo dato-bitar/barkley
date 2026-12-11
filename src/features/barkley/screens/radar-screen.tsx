@@ -4,7 +4,7 @@
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { RadarItem, RadarList } from '@/features/barkley/data-access/barkley-api'
@@ -22,7 +22,18 @@ import {
   radarOrder,
   radarRowText,
 } from '@/features/barkley/util/radar-text'
-import { AppText, EmptyState, ErrorState, Row, Rows, Segmented, SkeletonSection, TokenAvatar } from '@/features/ui'
+import {
+  AppText,
+  EmptyState,
+  ErrorState,
+  PullPart,
+  PullScroll,
+  Row,
+  Rows,
+  Segmented,
+  SkeletonSection,
+  TokenAvatar,
+} from '@/features/ui'
 import { inkInset, visibleGap } from '@/features/ui/ink'
 import { color, space } from '@/features/ui/theme'
 import { verdictLook } from '@/features/ui/verdict-pill'
@@ -85,24 +96,18 @@ export function RadarScreen() {
   return (
     <View style={styles.page}>
       <StatusBar style="dark" />
-      <ScrollView
+      <PullScroll
         contentContainerStyle={{
           paddingBottom: insets.bottom + space.section,
           paddingTop: barHeight + visibleGap(space.section, 0, TITLE.above),
         }}
-        refreshControl={
-          <RefreshControl
-            onRefresh={() => void radar.refetch()}
-            progressViewOffset={barHeight}
-            refreshing={!loading && radar.isFetching}
-            tintColor={color.ink}
-          />
-        }
+        onRefresh={() => void radar.refetch()}
+        refreshing={!loading && radar.isFetching}
         style={styles.page}
       >
         <View style={styles.body}>
           <AppText variant="title">{RADAR_TITLE[list]}</AppText>
-          <View style={styles.switch}>
+          <PullPart order={1} style={styles.switch}>
             <Segmented
               height={SWITCH_HEIGHT}
               index={at}
@@ -110,9 +115,9 @@ export function RadarScreen() {
               label="Radar list"
               onChange={setAt}
             />
-          </View>
+          </PullPart>
 
-          <View style={styles.content}>
+          <PullPart order={2} style={styles.content}>
             {loading ? (
               <SkeletonSection rows={5} />
             ) : failed ? (
@@ -136,9 +141,9 @@ export function RadarScreen() {
                 ))}
               </Rows>
             )}
-          </View>
+          </PullPart>
 
-          <View style={styles.foot}>
+          <PullPart order={3} style={styles.foot}>
             {preliminary ? (
               <AppText color={color.muted} style={styles.centred} variant="fine">
                 {RADAR_PRELIMINARY}
@@ -150,9 +155,9 @@ export function RadarScreen() {
               </AppText>
             ) : null}
             <CoinGeckoCredit />
-          </View>
+          </PullPart>
         </View>
-      </ScrollView>
+      </PullScroll>
       <BackBar />
     </View>
   )

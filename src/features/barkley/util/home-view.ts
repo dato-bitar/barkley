@@ -2,6 +2,7 @@
 import type { RiskLevel } from '@/features/barkley/data-access/barkley-api'
 import type { InboxBark, RecentCheck, WatchedToken } from '@/features/barkley/data-access/local-store'
 import { timeAgo } from '@/features/barkley/util/format'
+import { splitWallet, type WalletToken } from '@/features/barkley/util/wallet-view'
 
 /** A rough overview on the start page; the wallet page has the details. */
 export const MAX_ALERTS = 3
@@ -19,18 +20,23 @@ export interface WalletHeadline {
 
 export function walletHeadline({
   high,
+  junk = 0,
   low,
   medium,
   total,
   unknown,
 }: {
   high: number
+  /** Airdrop junk is not in `total`; it only speaks when nothing else is there. */
+  junk?: number
   low: number
   medium: number
   total: number
   unknown: number
 }): WalletHeadline {
-  if (total === 0) return { big: null, text: 'Your wallet holds no tokens' }
+  if (total === 0) {
+    return { big: null, text: junk > 0 ? 'No real tokens, only airdrop junk' : 'Your wallet holds no tokens' }
+  }
   const tokens = `${total} ${total === 1 ? 'token' : 'tokens'}`
   if (high > 0) return { big: String(high), text: `of your ${tokens} ${high === 1 ? 'is' : 'are'} High risk` }
   if (medium > 0) return { big: null, text: `None of your ${tokens} is High risk` }
@@ -38,6 +44,30 @@ export function walletHeadline({
   if (low === 0) return { big: null, text: `Barkley has no data on your ${total === 1 ? 'token' : tokens} yet` }
   if (unknown > 0) return { big: null, text: `${low} of your ${tokens} look fine, ${unknown} have no data` }
   return { big: null, text: `All ${total} of your ${total === 1 ? 'token looks' : 'tokens look'} fine` }
+}
+
+export interface HomeWallet {
+  counts: { high: number; low: number; medium: number; unknown: number }
+  headline: WalletHeadline
+  /** The tokens worth a warning: everything you hold except the junk. */
+  watched: string[]
+}
+
+/**
+ * The start page judges the wallet the way the wallet page does: airdrop junk (no money in it, High risk
+ * or unknown to CoinGecko) is left out, so a spam token for a cent cannot make the wallet look dangerous.
+ * A token whose check failed this time stays in, as "no data".
+ */
+export function homeWallet(tokens: readonly WalletToken[]): HomeWallet {
+  const { junk, real, unchecked } = splitWallet(tokens)
+  const counts = { high: 0, low: 0, medium: 0, unknown: unchecked.length }
+  for (const token of real) counts[token.verdict] += 1
+  const total = real.length + unchecked.length
+  return {
+    counts,
+    headline: walletHeadline({ ...counts, junk: junk.length, total }),
+    watched: [...real, ...unchecked].map((token) => token.mint),
+  }
 }
 
 /** Unread warnings about tokens you hold, one per token (the newest), newest first, at most three. */

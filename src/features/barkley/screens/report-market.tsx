@@ -49,6 +49,18 @@ function MarketRows({ report, traded }: { report: RiskReport; traded: number | n
   )
 }
 
+/**
+ * True while what the page opens with is still on its way: the first chart range and the holders.
+ * The page stays one skeleton until then, so nothing pops in under the reader's eyes.
+ */
+export function useMarketLoading(report: RiskReport | undefined): boolean {
+  const pool = report?.market.topPoolAddress ?? null
+  const first = report ? rangesWithData(CHART_RANGES, report.market.tradingSince)[0] : undefined
+  const chart = useTokenChart(report?.address ?? '', pool, first)
+  const holders = useHolders(report?.address ?? null)
+  return chart.isLoading || holders.isLoading
+}
+
 /** Whether the block ends on a key-value row decides how much empty room it leaves under itself. */
 function useMarketFoot(report: RiskReport, traded: number | null): number {
   const holders = useHolders(report.address)

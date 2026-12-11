@@ -10,8 +10,8 @@ import { markBarkRead, useBarksInbox } from '@/features/barkley/data-access/loca
 import { useTokenReports } from '@/features/barkley/data-access/use-barkley-queries'
 import { MAX_HOLDINGS, useWalletHoldings } from '@/features/barkley/data-access/use-wallet-holdings'
 import { shortAddress } from '@/features/barkley/ui/risk-style'
-import { alertSubtitle, walletAlerts, walletHeadline } from '@/features/barkley/util/home-view'
-import { verdictCounts } from '@/features/barkley/util/wallet-summary'
+import { alertSubtitle, homeWallet, walletAlerts } from '@/features/barkley/util/home-view'
+import { walletTokens } from '@/features/barkley/util/wallet-view'
 import {
   AppText,
   Button,
@@ -75,7 +75,8 @@ function Alerts({ heldMints, reports }: { heldMints: string[]; reports: Map<stri
 function Holdings({ owner }: { owner: Address }) {
   const router = useRouter()
   const holdings = useWalletHoldings(owner)
-  const mints = (holdings.data?.items ?? []).slice(0, MAX_HOLDINGS).map((holding) => holding.mint)
+  const held = (holdings.data?.items ?? []).slice(0, MAX_HOLDINGS)
+  const mints = held.map((holding) => holding.mint)
   const batch = useTokenReports(mints)
 
   if (holdings.isPending || (mints.length > 0 && batch.isPending)) return <SkeletonRows count={2} />
@@ -97,14 +98,7 @@ function Holdings({ owner }: { owner: Address }) {
   }
 
   const items = batch.data ?? []
-  const counts = verdictCounts(items)
-  const headline = walletHeadline({
-    high: counts.high,
-    low: counts.low,
-    medium: counts.medium,
-    total: mints.length,
-    unknown: mints.length - counts.high - counts.medium - counts.low,
-  })
+  const { counts, headline, watched } = homeWallet(walletTokens(held, items))
   const reports = new Map(items.flatMap((item) => (item.report ? [[item.mint, item.report] as const] : [])))
 
   return (
@@ -115,7 +109,7 @@ function Holdings({ owner }: { owner: Address }) {
           {headline.text}
         </AppText>
       </View>
-      {mints.length > 0 ? (
+      {watched.length > 0 ? (
         <DataBar
           segments={[
             { color: color.dataHigh, key: 'high', value: counts.high },
@@ -125,7 +119,7 @@ function Holdings({ owner }: { owner: Address }) {
           ]}
         />
       ) : null}
-      <Alerts heldMints={mints} reports={reports} />
+      <Alerts heldMints={watched} reports={reports} />
       <Button label="Open wallet" onPress={() => router.push('/wallet' as Href)} variant="text" />
     </View>
   )

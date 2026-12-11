@@ -245,7 +245,7 @@ export const clearBarksInbox = (): void => {
 export const useBarksInbox = (): InboxBark[] => useStoredValue(inboxStore)
 
 /**
- * The dot on the dock counts barks the Alerts tab has not shown yet, not every unread one: opening the tab
+ * The badge on the Alerts tab counts barks the Alerts tab has not shown yet, not every unread one: opening the tab
  * answers the dot, while each row keeps its own unread mark until it is opened.
  */
 export function markBarksSeen(ids: readonly string[]): void {
@@ -266,3 +266,22 @@ export function useUnseenBarkCount(): number {
 export const getBarksState = (): BarksState => barksStateStore.get()
 export const setBarksState = (state: BarksState): void => barksStateStore.set(state)
 export const useBarksState = (): BarksState => useStoredValue(barksStateStore)
+
+// --- the wallet the background check reads ---
+
+/**
+ * The connected wallet's address, for the background check: it runs without React and without the wallet
+ * provider, so it cannot ask the wallet app who is signed in. Null when no wallet is connected.
+ */
+const ownerStore = createStoredValue<string | null>('barkley:barks:owner', asNullableString)
+
+export const getWatchedOwner = (): string | null => ownerStore.get()
+/**
+ * Another wallet also forgets the snapshot: it lists the old wallet's tokens, so every token of the new one
+ * would bark as "new". The next check starts fresh, and a first check never barks.
+ */
+export const setWatchedOwner = (owner: string | null): void => {
+  if (ownerStore.get() === owner) return
+  ownerStore.set(owner)
+  barksStateStore.set({ lastCheckedAt: null, snapshot: null })
+}

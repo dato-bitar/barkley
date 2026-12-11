@@ -1,6 +1,6 @@
 // Barks lite (backend request 5): ask the proxy what changed, remember the snapshot, fill the inbox.
-// No notification code here — the local notification and the background task arrive with the native rebuild;
-// `runBarksCheck` returns the fresh barks so whoever calls it can show them.
+// No notification code here: `runBarksCheck` returns the fresh barks, and whoever calls it decides whether
+// to show them (`barks-task.ts` turns them into local notifications, the Alerts tab only lists them).
 import { capMints, filterBarksByPrefs, MINT_LIMITS } from '@/features/barkley/util/barks-logic'
 
 import { type Bark, barkleyApi, BarkleyApiError, type BarksResponse } from './barkley-api'
@@ -33,16 +33,18 @@ const PROBE_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 
 /**
  * How many mints one check may carry. `/v1/health` no longer tells us the plan (backend note 11), so
- * the holders endpoint answers it instead: 200 = analyst key, 404 = demo key. Asked once per app run,
- * and anything unexpected keeps the smaller limit, which never gets a request rejected.
+ * the holders endpoint answers it instead: 200 = analyst key, 404 = demo key. Asked once per app run.
+ * Any other failure throws and the check waits: guessing the small limit would drop mints from the
+ * snapshot, and the next good check would bark "new token" for each of them.
  */
 async function resolveMintLimit(): Promise<number> {
   if (!cachedPlan) {
     try {
       await barkleyApi.holders(PROBE_MINT)
       cachedPlan = 'pro'
-    } catch {
-      return MINT_LIMITS.demo
+    } catch (error: unknown) {
+      if (!(error instanceof BarkleyApiError && error.status === 404)) throw error
+      cachedPlan = 'demo'
     }
   }
   return MINT_LIMITS[cachedPlan]

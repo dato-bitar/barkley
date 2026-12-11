@@ -2,15 +2,14 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#6E9BFF",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
-      ],
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "package": "xyz.barkley.app",
+      "versionCode": 1,
       "predictiveBackGestureEnabled": false
     },
     "experiments": {
@@ -22,6 +21,7 @@
       "icon": "./assets/expo.icon"
     },
     "name": "Barkley",
+    "version": "1.0.0",
     "orientation": "portrait",
     "plugins": [
       [
@@ -37,9 +37,9 @@
         {
           "android": {
             "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
+            "imageWidth": 120
           },
-          "backgroundColor": "#208AEF"
+          "backgroundColor": "#6E9BFF"
         }
       ],
       "expo-status-bar",
@@ -51,11 +51,19 @@
           "recordAudioAndroid": false
         }
       ],
-      "./plugins/with-short-native-build-path"
+      [
+        "expo-notifications",
+        {
+          "color": "#161512",
+          "icon": "./assets/images/notification-icon.png"
+        }
+      ],
+      "./plugins/with-short-native-build-path",
+      "expo-background-task"
     ],
     "scheme": "barkley",
     "slug": "barkley",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "single"

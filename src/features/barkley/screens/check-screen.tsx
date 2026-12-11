@@ -1,15 +1,23 @@
 // Check (home): Barkley in the blue asks "What should I sniff?", the sheet below holds the search field,
 // your wallet at a glance, your tokens and the newest on Solana (decided step by step, FRONTEND-PLAN §10).
 import * as Clipboard from 'expo-clipboard'
-import { type Href, useRouter } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { type Href, useFocusEffect, useNavigation, useRouter } from 'expo-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  BackHandler,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  type TextInputInstance,
+  View,
+} from 'react-native'
 
 import { useRecentChecks } from '@/features/barkley/data-access/local-store'
 import { useTokenSearch } from '@/features/barkley/data-access/use-barkley-queries'
+import { useHomeLoading } from '@/features/barkley/data-access/use-home-loading'
 import { HomeColumns } from '@/features/barkley/screens/home-columns'
 import { HomeHero } from '@/features/barkley/screens/home-hero'
+import { HomeSkeleton } from '@/features/barkley/screens/home-skeleton'
 import { HomeWallet } from '@/features/barkley/screens/home-wallet'
 import { SideDrawer } from '@/features/barkley/screens/side-drawer'
 import { formatUsdCompact, shortAddress } from '@/features/barkley/ui/risk-style'
@@ -28,7 +36,7 @@ import {
   TokenAvatar,
   VerdictPill,
 } from '@/features/ui'
-import { color, size, space, VERDICT } from '@/features/ui/theme'
+import { color, space, VERDICT } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
 
 /** Lets a tap on a recent check land before the list hides on blur. */
@@ -142,12 +150,55 @@ function RecentInSearch({ open }: { open: (mint: string) => void }) {
 
 export function CheckScreen() {
   const router = useRouter()
-  const insets = useSafeAreaInsets()
   const [input, setInput] = useState('')
   const [focused, setFocused] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const inputRef = useRef<TextInputInstance>(null)
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  const navigation = useNavigation()
+  const loading = useHomeLoading()
   const open = (mint: string) => router.push(`/token/${mint}` as Href)
+  const searching = focused || input.trim().length > 0
+
+  /** Back to the start page: empty field, keyboard down, scrolled to the top. */
+  const reset = useCallback(() => {
+    if (blurTimer.current) clearTimeout(blurTimer.current)
+    setInput('')
+    setFocused(false)
+    inputRef.current?.blur()
+    scrollRef.current?.scrollTo({ animated: true, y: 0 })
+  }, [])
+
+  // Tapping Check while Check is already open leaves the search, as the home tab does in other apps.
+  useEffect(() => {
+    const tabs = navigation.getParent()
+    if (!tabs) return
+    return tabs.addListener('tabPress' as never, (event: { data?: { isPrevented?: boolean }; target?: string }) => {
+      const state = tabs.getState()
+      const current = state?.routes[state.index]
+      // The event comes before the switch, for every tab: only a press on Check, while on Check, counts.
+      if (current?.name === '(check)' && event.target === current.key && !event.data?.isPrevented) reset()
+    })
+  }, [navigation, reset])
+
+  /** The x keeps you in the search: the field empties and the keyboard stays. */
+  const clear = useCallback(() => {
+    setInput('')
+    inputRef.current?.focus()
+  }, [])
+
+  // Android's back leaves the search first, before it leaves the app.
+  useFocusEffect(
+    useCallback(() => {
+      if (!searching) return
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        reset()
+        return true
+      })
+      return () => subscription.remove()
+    }, [reset, searching]),
+  )
 
   useEffect(
     () => () => {
@@ -178,7 +229,8 @@ export function CheckScreen() {
   return (
     <View style={styles.page}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: size.dock + space.page + insets.bottom + space.section }}
+        contentContainerStyle={{ paddingBottom: space.section }}
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         style={styles.page}
       >
@@ -187,8 +239,10 @@ export function CheckScreen() {
         <Sheet>
           <View style={styles.sheet}>
             <SearchField
+              inputRef={inputRef}
               onBlur={onBlur}
               onChangeText={setInput}
+              onClear={clear}
               onFocus={onFocus}
               onPaste={() => void paste()}
               onScan={() => router.push('/scan' as Href)}
@@ -198,6 +252,8 @@ export function CheckScreen() {
               <SearchResults input={input} open={open} />
             ) : focused ? (
               <RecentInSearch open={open} />
+            ) : loading ? (
+              <HomeSkeleton />
             ) : (
               <View style={styles.blocks}>
                 <HomeWallet />

@@ -5,21 +5,20 @@ import * as Clipboard from 'expo-clipboard'
 import { type Href, useFocusEffect, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { Platform, StyleSheet, useWindowDimensions, Vibration, View } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { SvgXml } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ScanAsk } from '@/features/barkley/screens/scan-ask'
 import { parseScan, type ScanTarget } from '@/features/barkley/util/parse-scan'
 import { AppText, Icon, Tap } from '@/features/ui'
+import { haptic } from '@/features/ui/haptics'
 import { inkInset, visibleGap } from '@/features/ui/ink'
 import { color, radius, size, space } from '@/features/ui/theme'
 
 const NO_MATCH = 'That code is not a Solana token or wallet.'
 /** Long enough to read the line, short enough that the camera feels live again. */
 const ERROR_MS = 3000
-/** No haptics package in the app: Android's shortest buzz is the closest thing to a tap. */
-const HAPTIC_MS = 10
 const ICON = 20
 /** Measured from the design: the frame never grows past this, and a bracket is a fifth of its side. */
 const FRAME_MAX = 300
@@ -75,7 +74,7 @@ function useScanRouting() {
       }
       openedOne.current = true
       setError(null)
-      if (Platform.OS === 'android') Vibration.vibrate(HAPTIC_MS)
+      haptic.found()
       router.push(hrefOf(target))
     },
     [complain, router],

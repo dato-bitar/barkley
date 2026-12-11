@@ -1,6 +1,6 @@
 // The one box on the Check stage: it straddles the stage edge and carries paste and scan.
-import type { ReactNode } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import type { ReactNode, Ref } from 'react'
+import { StyleSheet, TextInput, type TextInputInstance, View } from 'react-native'
 
 import { Icon } from '@/features/ui/primitives'
 import { Tap } from '@/features/ui/tap'
@@ -15,8 +15,10 @@ const STRADDLE = -28
 
 export function SearchField({
   autoFocus,
+  inputRef,
   onBlur,
   onChangeText,
+  onClear,
   onFocus,
   onPaste,
   onScan,
@@ -25,8 +27,11 @@ export function SearchField({
   value,
 }: {
   autoFocus?: boolean
+  inputRef?: Ref<TextInputInstance>
   onBlur?: () => void
   onChangeText: (next: string) => void
+  /** Shown as an x while there is text; it replaces paste and scan, which make no sense then. */
+  onClear?: () => void
   /** The start page shows what you checked last while the field is focused and empty. */
   onFocus?: () => void
   onPaste?: () => void
@@ -50,17 +55,32 @@ export function SearchField({
         onSubmitEditing={onSubmit}
         placeholder={placeholder}
         placeholderTextColor={color.muted}
+        ref={inputRef}
         returnKeyType="search"
         style={styles.input}
         value={value}
       />
-      {onPaste ? <FieldButton icon="paste" label="Paste from clipboard" onPress={onPaste} /> : null}
-      {onScan ? <FieldButton icon="scan" label="Scan a QR code" onPress={onScan} /> : null}
+      {onClear && value ? (
+        <FieldButton icon="close" label="Clear search" onPress={onClear} />
+      ) : (
+        <>
+          {onPaste ? <FieldButton icon="paste" label="Paste from clipboard" onPress={onPaste} /> : null}
+          {onScan ? <FieldButton icon="scan" label="Scan a QR code" onPress={onScan} /> : null}
+        </>
+      )}
     </View>
   )
 }
 
-function FieldButton({ icon, label, onPress }: { icon: 'paste' | 'scan'; label: string; onPress: () => void }) {
+function FieldButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: 'close' | 'paste' | 'scan'
+  label: string
+  onPress: () => void
+}) {
   return (
     <Tap
       accessibilityLabel={label}

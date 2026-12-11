@@ -38,8 +38,6 @@ export const color = {
   glassOnLight: 'rgba(255,255,255,0.34)',
   glassOnDark: 'rgba(255,255,255,0.16)',
   scrim: 'rgba(22,21,18,0.4)',
-  /** The floating dock, measured from the reference: white at 96 %. */
-  dock: 'rgba(255,255,255,0.96)',
 } as const
 
 /** Grid of 4. */
@@ -55,7 +53,6 @@ export const size = {
   buttonSmall: 44,
   field: 56,
   segmented: 44,
-  dock: 64,
   glass: 44,
   rowIcon: 40,
   pill: 28,
@@ -123,13 +120,6 @@ export const motion = { press: 120, change: 220, release: 260, page: 320, reveal
 export const pressedScale = 0.96
 
 export const shadow = {
-  floating: {
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
-  },
   field: {
     shadowColor: '#161512',
     shadowOpacity: 0.1,

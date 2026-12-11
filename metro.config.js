@@ -18,4 +18,7 @@ uniwindConfig.cacheStores = ({ FileStore }) => [
   new FileStore({ root: path.join(__dirname, 'node_modules', '.cache', 'metro') }),
 ]
 
+// Fewer transform workers on a low-memory machine, e.g. METRO_MAX_WORKERS=2 for a release build.
+if (process.env.METRO_MAX_WORKERS) uniwindConfig.maxWorkers = Number(process.env.METRO_MAX_WORKERS)
+
 module.exports = uniwindConfig

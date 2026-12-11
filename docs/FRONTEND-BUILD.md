@@ -73,11 +73,18 @@ Diese Datei ist der Arbeitsstand. Nach jedem Schritt Häkchen setzen; eine neue 
 - [ ] Bericht und Wallet Schritt für Schritt mit dem Nutzer durchgehen
 - [ ] Überall „Data by CoinGecko API“ → „Powered by CoinGecko API“ mit Link
 
-## Phase D — Native (ein Rebuild)
-- [ ] Pakete installieren, `npx expo prebuild -p android`, gradle.properties-Zeilen wieder anhängen (siehe HANDOFF), Build
-- [ ] Barks lite (Backend-Wunsch 5): Snapshot/Inbox in MMKV, Prüfung beim Start/Vordergrund + Hintergrund-Task, lokale Notification, Tippen öffnet Report
-- [ ] Haptik je Urteil, Share-Bild (view-shot + sharing), Teilen an Barkley (Share-Intent), Deep Links
-- [ ] Native Tab-Leiste (`expo-router/native-tabs`) statt `src/features/ui/dock.tsx`; Symbole als Android-Bilder; Knopf „Watch this token“ sitzt über der Leiste
+## Phase D — Native (ein Rebuild, 11.12.)
+- [x] Pakete: expo-notifications, expo-background-task (+ expo-task-manager), expo-haptics. `npx expo prebuild -p android --clean`,
+      gradle.properties-Zeilen angehängt (jetzt `arm64-v8a,x86_64` für die Jury-APK), `gradlew assembleRelease`
+- [x] Alerts lite: Prüfung beim Start/Vordergrund (`barks-watch.ts`, älter als 5 Min.) + Hintergrund-Task alle ~15 Min.
+      (`barks-task.ts`), lokale Notification (`notify.ts`, Kanal „Alerts“), Tippen öffnet den Token und zählt als gelesen.
+      Die Wallet-Adresse für den Hintergrund kommt aus der gespeicherten MWA-Autorisierung (`barkley:barks:owner`).
+- [x] Berechtigung echt (`push-permission.ts`): Karte „Notifications are off“ mit „Turn on“ (Android 13+ Dialog, danach Einstellungen)
+- [x] Haptik (`ui/haptics.ts`): Urteil High = Reject, Low = Confirm, Medium still; Chart-Tick; Scan gefunden
+- [x] Native Tab-Leiste (`expo-router/native-tabs`), Symbole als PNG aus den App-Symbolen (`scripts/gen-tab-icons.py`),
+      auf Unterseiten ausgeblendet; Zähler auf Alerts. Eigene Dock-Leiste gelöscht.
+- [x] App-Icon, adaptives Icon, Startbild, Benachrichtigungs-Symbol aus `assets/brand/app-icon.svg` (`scripts/gen-app-icons.py`), Version 1.0.0
+- [ ] Bewusst weggelassen (Zeit): Teilen-Bild (view-shot), Share-Intent („Teilen an Barkley“)
 
 ## Phase E — Wallet-Aktionen
 - [ ] Clean up & protect: Revoke (Delegates), Close empty accounts, Burn & close (pro Token gewählt) über MWA, Mainnet

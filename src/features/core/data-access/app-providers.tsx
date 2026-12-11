@@ -3,7 +3,7 @@ import { Gabarito_500Medium } from '@expo-google-fonts/gabarito/500Medium'
 import { Gabarito_600SemiBold } from '@expo-google-fonts/gabarito/600SemiBold'
 import { Gabarito_700Bold } from '@expo-google-fonts/gabarito/700Bold'
 import { Gabarito_800ExtraBold } from '@expo-google-fonts/gabarito/800ExtraBold'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import type { AppIdentity } from '@wallet-ui/react-native-kit'
 import { MobileWalletProvider } from '@wallet-ui/react-native-kit'
 import { HeroUINativeProvider } from 'heroui-native/provider'
@@ -14,10 +14,10 @@ import type { PropsWithChildren, ReactNode } from 'react'
 
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
+import { persistOptions, queryClient } from '@/features/core/data-access/query-client'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
 const identity: AppIdentity = { name: 'Barkley', uri: 'barkley://barkley' }
-const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 
 // Each font file is imported on its own; the package entry would pull every weight into the app.
@@ -36,11 +36,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
-        <QueryClientProvider client={queryClient}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <ClusterProvider store={clusterConfig.store}>
             <AppWalletProviders>{children}</AppWalletProviders>
           </ClusterProvider>
-        </QueryClientProvider>
+        </PersistQueryClientProvider>
       </HeroUINativeProvider>
     </GestureHandlerRootView>
   )

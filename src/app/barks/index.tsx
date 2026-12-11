@@ -8,5 +8,12 @@ export default function Alerts() {
   const { account } = useMobileWallet()
   const holdings = useWalletHoldings(account?.address ?? null)
   const walletMints = (holdings.data?.items ?? []).slice(0, MAX_HOLDINGS).map((holding) => holding.mint)
-  return <AlertsScreen walletLoading={!!account && holdings.isPending} walletMints={walletMints} />
+  return (
+    <AlertsScreen
+      onRetryWallet={() => void holdings.refetch()}
+      walletFailed={!!account && holdings.isError}
+      walletLoading={!!account && holdings.isPending}
+      walletMints={walletMints}
+    />
+  )
 }

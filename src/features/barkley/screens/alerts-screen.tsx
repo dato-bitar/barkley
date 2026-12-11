@@ -1,10 +1,10 @@
 // Alerts (the third tab): what Barkley noticed while nobody was looking, newest day first. Everything on
-// the off-white paper, no coloured stage and no title — the dock says where you are, and the first thing on
+// the off-white paper, no coloured stage and no title — the tab bar says where you are, and the first thing on
 // screen is the content (barks_art.py, steps 1 to 3). Colour goes only on what really barks.
 import { type Href, useIsFocused, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { type BarksCheckInput, currentMintLimit, runBarksCheck } from '@/features/barkley/data-access/barks'
@@ -28,7 +28,7 @@ import { alertsFootText, groupAlertsByDay } from '@/features/barkley/util/alerts
 import { capMints } from '@/features/barkley/util/barks-logic'
 import { barkTokenRoute } from '@/features/barkley/util/barks-view'
 import { walletConnectErrorText } from '@/features/barkley/util/wallet-errors'
-import { AppText, Barkley, Button, GlassButton, SkeletonSection } from '@/features/ui'
+import { AppText, Barkley, Button, GlassButton, PullPart, PullScroll, SkeletonSection } from '@/features/ui'
 import { inkInset, visibleGap } from '@/features/ui/ink'
 import { color, size, space } from '@/features/ui/theme'
 
@@ -98,6 +98,13 @@ function Middle({
 }
 
 export function AlertsScreen({
+  /** Reads the wallet again after `walletFailed`. */
+  onRetryWallet,
+  /**
+   * The wallet's tokens could not be read. No check runs then: one without them would tell the server
+   * every token left the wallet, and the next good check would bark "new token" for each of them.
+   */
+  walletFailed = false,
   /** True while the wallet's tokens are still being read: then "nothing to watch" is not yet true. */
   walletLoading = false,
   /**
@@ -106,11 +113,12 @@ export function AlertsScreen({
    */
   walletMints = [],
 }: {
+  onRetryWallet?: () => void
+  walletFailed?: boolean
   walletLoading?: boolean
   walletMints?: readonly string[]
 }) {
   const router = useRouter()
-  const insets = useSafeAreaInsets()
   const focused = useIsFocused()
   const inbox = useBarksInbox()
   const watchlist = useWatchlist()
@@ -126,18 +134,25 @@ export function AlertsScreen({
   const watchMints = capMints(walletMints, watchlistMints, currentMintLimit()).mints
   const watching = watchMints.length
 
-  const check = () => runCheck({ walletMints, watchlistMints }, setChecking, setFailed)
+  const check = () => {
+    if (walletFailed) {
+      setFailed(true)
+      onRetryWallet?.()
+      return
+    }
+    runCheck({ walletMints, watchlistMints }, setChecking, setFailed)
+  }
 
   // One check when the tab is first opened, so "Checked 2 min ago" is true; after that only pulling down.
   // The ref keeps it at one: the mint lists are new arrays on every render, so the effect itself runs often.
   const checkedOnce = useRef(false)
   useEffect(() => {
-    if (checkedOnce.current || walletLoading || watchMints.length === 0) return
+    if (checkedOnce.current || walletLoading || walletFailed || watchMints.length === 0) return
     checkedOnce.current = true
     runCheck({ walletMints, watchlistMints }, setChecking, setFailed)
-  }, [walletLoading, walletMints, watchMints, watchlistMints])
+  }, [walletFailed, walletLoading, walletMints, watchMints, watchlistMints])
 
-  // Opening the tab answers the dot on the dock; each row keeps its own unread mark until it is opened.
+  // Opening the tab answers the badge on the tab; each row keeps its own unread mark until it is opened.
   useEffect(() => {
     if (focused) markBarksSeen(inbox.map((bark) => bark.id))
   }, [focused, inbox])
@@ -151,7 +166,7 @@ export function AlertsScreen({
   const empty = inbox.length === 0
   const loading = empty && (walletLoading || (checking && !barksState.lastCheckedAt))
   const nothingToWatch = empty && !loading && watching === 0
-  // Never a made-up state: while the permission is unknown (no `expo-notifications` yet) the card stays away.
+  // Never a made-up state: while the permission cannot be read (in the browser, say) the card stays away.
   const notice = push.status === 'denied'
   const days = groupAlertsByDay(inbox)
   const faces = useTokenFaces(inbox.map((bark) => bark.mint))
@@ -160,9 +175,10 @@ export function AlertsScreen({
 
   return (
     <View style={styles.page}>
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: size.dock + space.page + insets.bottom + space.section }}
-        refreshControl={<RefreshControl onRefresh={check} refreshing={checking} tintColor={color.ink} />}
+      <PullScroll
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: space.section }}
+        onRefresh={check}
+        refreshing={checking}
         style={styles.page}
       >
         <AlertsHead
@@ -172,7 +188,7 @@ export function AlertsScreen({
 
         <View style={[styles.body, { paddingTop: visibleGap(space.section, 0, firstSlack) }]}>
           {notice ? (
-            <View style={styles.notice}>
+            <PullPart order={1} style={styles.notice}>
               <ChoreRow
                 background={color.surface}
                 button={{ label: 'Turn on', onPress: push.request }}
@@ -181,11 +197,11 @@ export function AlertsScreen({
                 note="So I can only bark in the app."
                 title="Notifications are off"
               />
-            </View>
+            </PullPart>
           ) : null}
 
-          {/* The content takes the room that is left, so the foot sits above the dock in every state. */}
-          <View style={styles.content}>
+          {/* The content takes the room that is left, so the foot sits above the tab bar in every state. */}
+          <PullPart order={2} style={styles.content}>
             {nothingToWatch ? (
               <Middle
                 action={
@@ -213,9 +229,9 @@ export function AlertsScreen({
             ) : (
               <AlertsList days={days} faces={faces} onOpen={open} />
             )}
-          </View>
+          </PullPart>
 
-          <View style={styles.foot}>
+          <PullPart order={3} style={styles.foot}>
             {failed ? (
               <AppText color={color.muted} style={styles.centred} variant="caption">
                 {CHECK_FAILED}
@@ -227,9 +243,9 @@ export function AlertsScreen({
               </AppText>
             )}
             <CoinGeckoCredit />
-          </View>
+          </PullPart>
         </View>
-      </ScrollView>
+      </PullScroll>
 
       <SideDrawer onClose={() => setDrawer(false)} open={drawer} />
     </View>

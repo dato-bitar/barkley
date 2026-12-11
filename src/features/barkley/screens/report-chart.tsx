@@ -1,11 +1,12 @@
 // The price line: ink 2px over a soft fill, and your finger can walk along it (token_market.py, step 6).
 import { useState } from 'react'
-import { Platform, StyleSheet, Vibration, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Svg, { Circle, Line, Path } from 'react-native-svg'
 
 import type { ChartPoint } from '@/features/barkley/data-access/barkley-api'
 import { Skeleton } from '@/features/ui'
+import { haptic } from '@/features/ui/haptics'
 import { color, radius } from '@/features/ui/theme'
 
 /** Measured from the design: the box, and how far the line stays inside it at the top and the bottom. */
@@ -16,13 +17,6 @@ const DOT = 4
 const FINGER_DOT = 5
 const MARKER_OPACITY = 0.35
 const FILL_OPACITY = 0.7
-/** A short tap on the phone when the finger lands on the line, as every exchange app does it. */
-const BUZZ_MS = 10
-
-function buzz(): void {
-  // Android has the permission in the manifest; everywhere else this stays quiet.
-  if (Platform.OS === 'android') Vibration.vibrate(BUZZ_MS)
-}
 
 function path(points: readonly ChartPoint[], width: number): { area: string; line: string; x: number[]; y: number[] } {
   const low = Math.min(...points.map((point) => point.c))
@@ -64,7 +58,8 @@ export function PriceChart({
     .runOnJS(true)
     .activeOffsetX([-8, 8])
     .onBegin((event) => {
-      buzz()
+      // A short tap when the finger lands on the line, as every exchange app does it.
+      haptic.tick()
       onScrub(at(event.x))
     })
     .onUpdate((event) => onScrub(at(event.x)))

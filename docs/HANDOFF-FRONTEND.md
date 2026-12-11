@@ -68,6 +68,8 @@ Neu bauen ist **nur** nötig, wenn ein natives Paket dazukommt oder `app.json`-P
   kotlin.daemon.jvmargs=-Xmx1024m
   reactNativeArchitectures=arm64-v8a
   ```
+  Achtung: die Datei endet ohne Zeilenumbruch. Erst eine leere Zeile anhängen, sonst klebt die erste Zeile an
+  `expo.inlineModules.watchedDirectories=[]` und `:expo:generateInlineModules` scheitert mit einem JSON-Fehler.
   `reactNativeArchitectures=arm64-v8a` **nur für Test-Builds** — die finale Jury-APK braucht zusätzlich `x86_64` (Emulator).
 - Bauen: `cd C:\dev\barkley\android; .\gradlew.bat assembleDebug` (läuft im Hintergrund, ~3 Min. inkrementell, erster Lauf ~15 Min.)
 - APK: `android\app\build\outputs\apk\debug\app-debug.apk` → `adb install -r <apk>`

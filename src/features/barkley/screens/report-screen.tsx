@@ -1,16 +1,16 @@
 // A token's own page, all on the off-white paper: who it is, the verdict, why, the market, the links.
 // One rule for every gap: 32 between two blocks, 12 inside one, measured by what you see.
-import { useQueryClient } from '@tanstack/react-query'
+import { type Query, useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
-import { type ReactNode, useEffect, useRef } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { BarkleyApiError, type RiskReport } from '@/features/barkley/data-access/barkley-api'
 import { addRecentCheck, clearWatchedChange, updateWatched } from '@/features/barkley/data-access/local-store'
 import { useTokenReport } from '@/features/barkley/data-access/use-barkley-queries'
 import { LINKS_HEAD_SLACK, LinksBlock } from '@/features/barkley/screens/report-links'
-import { MARKET_HEAD_SLACK, MarketBlock } from '@/features/barkley/screens/report-market'
+import { MARKET_HEAD_SLACK, MarketBlock, useMarketLoading } from '@/features/barkley/screens/report-market'
 import {
   IDENTITY_LOGO,
   IDENTITY_TOP_SLACK,
@@ -24,7 +24,8 @@ import { BarkleyCard } from '@/features/barkley/ui/barkley-card'
 import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { timeAgo } from '@/features/barkley/util/format'
 import { isTokenAddress } from '@/features/barkley/util/parse-token-input'
-import { AppText, Button, EmptyState, ErrorState, SkeletonSection, Skeleton } from '@/features/ui'
+import { AppText, Button, EmptyState, ErrorState, PullPart, PullScroll, SkeletonSection, Skeleton } from '@/features/ui'
+import { haptic } from '@/features/ui/haptics'
 import { inkInset, visibleGap } from '@/features/ui/ink'
 import { color, radius, space } from '@/features/ui/theme'
 import { formatError } from '@/features/wallet/util/format-error'
@@ -34,7 +35,7 @@ const FOOT = inkInset('fine')
 const SKELETON = { address: 116, name: '58%', pill: 26 }
 
 /**
- * Writes the report into the recent list and the favorites. Keyed by address and generation time,
+ * Writes the report into the recent list and the favorites, and lets you feel the verdict. Keyed by address and generation time,
  * so one report is written once however often React re-renders with the same object.
  */
 function useReportSideEffects(report: RiskReport | undefined) {
@@ -60,6 +61,7 @@ function useReportSideEffects(report: RiskReport | undefined) {
       symbol: current.symbol,
     })
     updateWatched(current.address, current.risk, current.score)
+    haptic.verdict(current.risk)
     // The verdict has been read by the time the screen closes, so the favorites list stops flagging it.
     return () => clearWatchedChange(mint)
   }, [mint, generatedAt])
@@ -106,6 +108,13 @@ function ReportLoading({ top }: { top: number }) {
 export function ReportScreen({ mint }: { mint: string | undefined }) {
   const address = mint && isTokenAddress(mint) ? mint : null
   const query = useTokenReport(address)
+  const marketLoading = useMarketLoading(query.data)
+  // Pulling down refreshes what this page shows (report, holders, the chart on screen) and waits for all of it.
+  const ofThisToken = (item: Query) => item.queryKey[0] === 'barkley' && item.queryKey.includes(address)
+  const fetching = useIsFetching({ predicate: ofThisToken })
+  // Only the first load waits for the chart: a refresh that moves the pool must not blank the page again.
+  const [settled, setSettled] = useState(false)
+  if (!settled && query.data && !marketLoading) setSettled(true)
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const client = useQueryClient()
@@ -113,11 +122,7 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
 
   const barHeight = topBarHeight(insets.top)
   const contentTop = barHeight + visibleGap(space.section, 0, IDENTITY_TOP_SLACK)
-  // Pulling down refreshes everything this page shows: the report, the holder count and the chart.
-  const refresh = () =>
-    void client.refetchQueries({
-      predicate: (item) => item.queryKey[0] === 'barkley' && item.queryKey.includes(address),
-    })
+  const refresh = () => void client.refetchQueries({ predicate: ofThisToken, type: 'active' })
 
   if (!address) {
     return (
@@ -131,7 +136,7 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
       </Middle>
     )
   }
-  if (query.isPending) {
+  if (query.isPending || (!settled && marketLoading)) {
     return (
       <View style={styles.page}>
         <ReportLoading top={contentTop} />
@@ -169,40 +174,36 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
   const report = query.data
   return (
     <View style={styles.page}>
-      <ScrollView
+      <PullScroll
         contentContainerStyle={{ paddingBottom: insets.bottom + space.section, paddingTop: contentTop }}
-        refreshControl={
-          <RefreshControl
-            onRefresh={refresh}
-            progressViewOffset={barHeight}
-            refreshing={query.isFetching}
-            tintColor={color.ink}
-          />
-        }
+        onRefresh={refresh}
+        refreshing={fetching > 0}
         style={styles.page}
       >
         <View style={styles.body}>
           <TokenIdentity report={report} />
-          <View style={styles.card}>
+          <PullPart order={1} style={styles.card}>
             <VerdictCard level={report.risk} />
-          </View>
+          </PullPart>
           {report.impersonates ? (
-            <View style={styles.copycat}>
+            <PullPart order={2} style={styles.copycat}>
               <CopycatRow real={report.impersonates} />
-            </View>
+            </PullPart>
           ) : null}
-          <View style={styles.why}>
+          <PullPart order={2} style={styles.why}>
             <WhyBlock report={report} />
-          </View>
-          <View style={styles.market}>
+          </PullPart>
+          <PullPart order={3} style={styles.market}>
             <MarketBlock report={report} />
-          </View>
-          <View style={styles.links}>
+          </PullPart>
+          <PullPart order={4} style={styles.links}>
             <LinksBlock report={report} />
-          </View>
-          <Footer report={report} />
+          </PullPart>
+          <PullPart order={5}>
+            <Footer report={report} />
+          </PullPart>
         </View>
-      </ScrollView>
+      </PullScroll>
       <View style={styles.bar}>
         <ReportTopBar report={report} />
       </View>
