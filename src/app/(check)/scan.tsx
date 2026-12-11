@@ -1,5 +1,5 @@
-import { BarkleyFeatureScan } from '@/features/barkley/barkley-feature-scan'
+import { ScanScreen } from '@/features/barkley/screens/scan-screen'
 
 export default function Scan() {
-  return <BarkleyFeatureScan />
+  return <ScanScreen />
 }

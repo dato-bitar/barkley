@@ -1,95 +1,58 @@
-// Privacy: what stays on the phone, what the server sees, and what the signature does (FRONTEND-PLAN §4.12).
+// Privacy in four plain answers: what stays here, what Barkley never has, what leaves the phone, how to
+// wipe it. No legalese, and the delete button keeps its one home in Alert settings (DESIGN-PRINCIPLES 3).
+import { type Href, useRouter } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
-import { ProfilePage } from '@/features/barkley/screens/profile-page-shell'
-import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
-import { AppText, SectionHead } from '@/features/ui'
-import { color, space } from '@/features/ui/theme'
-
-interface Point {
-  text: string
-  title: string
-}
-
-const ON_THIS_PHONE: readonly Point[] = [
-  { text: 'The tokens you looked at and the verdict they got.', title: 'Recent checks' },
-  { text: 'The tokens you starred, with their last verdict.', title: 'Favorites' },
-  { text: 'Every bark Barkley has given you, until you delete them.', title: 'Alerts' },
-  { text: 'Which alerts you want, the network, the clipboard question.', title: 'Settings' },
-]
-
-const NOT_STORED: readonly Point[] = [
-  {
-    text: 'Barkley has no account and no login. Nothing you do here is tied to a name, an email or a device id.',
-    title: 'No profile',
-  },
-  {
-    text: 'The app never asks for a seed phrase or a private key, and it cannot see one. Your wallet app keeps those.',
-    title: 'No keys',
-  },
-  {
-    text: 'No analytics, no advertising identifiers, no crash reporting that carries your data.',
-    title: 'No tracking',
-  },
-]
+import { Group, ProfilePage } from '@/features/barkley/screens/profile-page-shell'
+import { AppText, Chevron, Row, Rows } from '@/features/ui'
+import { space } from '@/features/ui/theme'
 
 export function PrivacyScreen() {
+  const router = useRouter()
+
   return (
     <ProfilePage title="Privacy">
-      <View style={styles.group}>
+      <Group head="What stays on your phone">
         <AppText variant="body">
-          Barkley keeps your history on your phone. The server in the middle only forwards questions to CoinGecko: it
-          needs the token addresses you want checked, and for alerts the addresses your wallet holds. It does not store
-          them.
+          Your recent checks, the tokens you starred, every alert Barkley gave you and your settings are stored on this
+          phone and nowhere else. There is no account and no login.
         </AppText>
-      </View>
+      </Group>
 
-      <View style={styles.group}>
-        <SectionHead label="Stored on this phone only" />
-        <View style={styles.list}>
-          {ON_THIS_PHONE.map((point) => (
-            <Entry key={point.title} point={point} />
-          ))}
-        </View>
-        <AppText color={color.muted} variant="caption">
-          Delete all of it under Notifications, “Delete my local data”.
-        </AppText>
-      </View>
-
-      <View style={styles.group}>
-        <SectionHead label="What Barkley never has" />
-        <View style={styles.list}>
-          {NOT_STORED.map((point) => (
-            <Entry key={point.title} point={point} />
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.group}>
-        <SectionHead label="The signature" />
+      <Group head="What Barkley never has">
         <AppText variant="body">
-          Connecting your wallet asks you to sign one message. That signature only proves the wallet is yours. It moves
-          no tokens, it costs nothing, and it gives Barkley no permission to touch anything you own.
+          Your keys, your seed phrase and your balance history. The app never asks for them and cannot read them: your
+          wallet app keeps them.
         </AppText>
-        <CoinGeckoCredit />
-      </View>
+      </Group>
+
+      <Group head="What leaves your phone">
+        <AppText variant="body">
+          To look a token up, Barkley sends its address to his own server, and the wallet address too when your wallet
+          is connected. The server asks CoinGecko and passes the answer back. It stores neither address.
+        </AppText>
+      </Group>
+
+      <Group head="Delete everything">
+        <View style={styles.block}>
+          <AppText variant="body">
+            One button clears your recent checks, your favorites, your alerts and your settings. It sits in the alert
+            settings and cannot be undone.
+          </AppText>
+          <Rows dividerInset={0}>
+            <Row
+              onPress={() => router.push('/barks/settings' as Href)}
+              subtitle="Delete my local data"
+              title="Alert settings"
+              trailing={<Chevron />}
+            />
+          </Rows>
+        </View>
+      </Group>
     </ProfilePage>
   )
 }
 
-function Entry({ point }: { point: Point }) {
-  return (
-    <View style={styles.entry}>
-      <AppText variant="rowTitle">{point.title}</AppText>
-      <AppText color={color.muted} variant="caption">
-        {point.text}
-      </AppText>
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
-  entry: { gap: space.xs },
-  group: { gap: space.md },
-  list: { gap: space.lg },
+  block: { gap: space.md },
 })

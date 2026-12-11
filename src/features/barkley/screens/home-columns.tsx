@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native'
 import type { RadarItem } from '@/features/barkley/data-access/barkley-api'
 import { useRecentChecks, useWatchlist } from '@/features/barkley/data-access/local-store'
 import { useRadar } from '@/features/barkley/data-access/use-barkley-queries'
+import { MiniPill } from '@/features/barkley/ui/mini-pill'
 import { shortAddress } from '@/features/barkley/ui/risk-style'
 import { type ColumnItem, COLUMN_ROWS, leftColumn } from '@/features/barkley/util/home-view'
 import { AppText, Button, Icon, Skeleton, Tap, TokenAvatar } from '@/features/ui'
@@ -14,18 +15,6 @@ import { color, radius, space } from '@/features/ui/theme'
 
 const AVATAR = 28
 const ROW = 48
-const SHORT: Record<string, string> = { high: 'High', medium: 'Med', low: 'Low', unknown: '–' }
-
-function MiniPill({ level }: { level: ColumnItem['risk'] }) {
-  const look = verdictLook(level)
-  return (
-    <View style={[styles.pill, { backgroundColor: look.stage }]}>
-      <AppText color={look.ink} variant="chip">
-        {SHORT[level]}
-      </AppText>
-    </View>
-  )
-}
 
 function MiniRow({ item, favorite, last }: { item: ColumnItem; favorite: boolean; last: boolean }) {
   const router = useRouter()
@@ -137,13 +126,6 @@ export function HomeColumns() {
 const styles = StyleSheet.create({
   column: { flex: 1, gap: space.sm, minWidth: 0 },
   columns: { flexDirection: 'row', gap: space.page },
-  pill: {
-    alignItems: 'center',
-    borderRadius: radius.full,
-    minWidth: 44,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-  },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.sm, height: ROW },
   rowBody: { alignItems: 'center', alignSelf: 'stretch', flex: 1, flexDirection: 'row', gap: space.xs, minWidth: 0 },
   rowLine: { borderBottomColor: color.surface, borderBottomWidth: StyleSheet.hairlineWidth },

@@ -24,8 +24,6 @@ export default function Layout() {
         <Tabs.Screen name="wallet" options={{ title: 'Wallet' }} />
         {/* The route stays `barks`; what the user reads is "Alerts". */}
         <Tabs.Screen name="barks" options={{ title: 'Alerts' }} />
-        {/* Template developer tools stay reachable by URL but are not part of the product. */}
-        <Tabs.Screen name="tools" options={{ href: null }} />
       </Tabs>
     </AppProviders>
   )

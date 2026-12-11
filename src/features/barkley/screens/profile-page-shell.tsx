@@ -1,52 +1,59 @@
-// The frame every settings page wears: one neutral stage with the title, then paper with rows below
-// (FRONTEND-PLAN §10, "7 Komposition"). No mascot on these pages — Barkley only shows up at key moments.
+// The frame the four settings pages wear: the off-white paper all the way, the pinned top bar of the token
+// page with the back circle, then one title alone (DESIGN-PRINCIPLES 4 and 5 — no coloured stage here,
+// colour belongs to a verdict). Blocks below it are 32 apart, 12 inside, measured by what you see.
 import { useRouter } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, Switch, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { AppText, Button, GlassButton, Sheet, Stage, Tap } from '@/features/ui'
+import { topBarHeight } from '@/features/barkley/screens/report-top'
+import { AppText, Button, GlassButton, SectionHead, Tap } from '@/features/ui'
+import { inkInset, visibleGap } from '@/features/ui/ink'
 import { color, size, space } from '@/features/ui/theme'
 
-export function ProfilePage({
-  /** A pushed page carries a back circle; a tab root does not. */
-  back = true,
-  caption,
-  children,
-  /** A tab root leaves room for the floating dock. */
-  withDock = false,
-  title,
-}: {
-  back?: boolean
-  caption?: string
-  children: ReactNode
-  withDock?: boolean
-  title: string
-}) {
+const TITLE = inkInset('title')
+/** A group's head is a line of text, so it carries its own empty room above the capitals. */
+const HEAD = inkInset('label')
+
+export function ProfilePage({ children, title }: { children: ReactNode; title: string }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const bottom = (withDock ? size.dock + space.page : 0) + insets.bottom + space.section
+  const bar = topBarHeight(insets.top)
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: bottom }} style={styles.page}>
-      <Stage
-        background={color.surface}
-        bottomPad={space.section + space.lg}
-        left={back ? <GlassButton icon="back" label="Back" onPress={() => router.back()} /> : null}
+    <View style={styles.page}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingBottom: insets.bottom + space.section,
+          paddingTop: bar + visibleGap(space.section, 0, TITLE.above),
+        }}
+        style={styles.page}
       >
-        <View style={styles.head}>
+        <View style={styles.body}>
           <AppText variant="title">{title}</AppText>
-          {caption ? (
-            <AppText color={color.muted} variant="caption">
-              {caption}
-            </AppText>
-          ) : null}
+          <View style={[styles.blocks, { marginTop: visibleGap(space.section, TITLE.below) }]}>{children}</View>
         </View>
-      </Stage>
-      <Sheet>
-        <View style={styles.body}>{children}</View>
-      </Sheet>
-    </ScrollView>
+      </ScrollView>
+      {/* On the same paper as the page, so the title simply slides under it (report-screen.tsx). */}
+      <View style={[styles.bar, { paddingTop: insets.top }]}>
+        <View style={styles.barRow}>
+          <GlassButton icon="back" label="Back" onPress={() => router.back()} surface />
+        </View>
+      </View>
+    </View>
+  )
+}
+
+/**
+ * One block under its head. The head's own empty room is pulled off the top, so what you see between
+ * two blocks stays 32 and is not 32 plus the slack of a line of text.
+ */
+export function Group({ children, head }: { children: ReactNode; head: string }) {
+  return (
+    <View style={{ marginTop: -HEAD.above }}>
+      <SectionHead label={head} />
+      <View style={{ marginTop: visibleGap(space.md, HEAD.below) }}>{children}</View>
+    </View>
   )
 }
 
@@ -131,12 +138,20 @@ export function DangerAction({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space.section, paddingHorizontal: space.page, paddingTop: space.section },
+  bar: { backgroundColor: color.paper, left: 0, paddingHorizontal: space.page, position: 'absolute', right: 0, top: 0 },
+  barRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    height: size.buttonSmall,
+    justifyContent: 'space-between',
+    marginTop: space.xs,
+  },
+  blocks: { gap: space.section },
+  body: { paddingHorizontal: space.page },
   confirm: { gap: space.md },
   confirmRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   danger: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: size.tap },
-  head: { gap: space.sm, marginTop: space.md, maxWidth: 290 },
-  page: { backgroundColor: color.paper },
+  page: { backgroundColor: color.paper, flex: 1 },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: size.row, paddingVertical: space.sm },
   rowText: { flex: 1, minWidth: 0 },
 })
