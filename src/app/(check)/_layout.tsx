@@ -13,7 +13,6 @@ export default function CheckLayout() {
       <Stack.Screen name="token/[mint]" />
       {/* Opened from the side drawer behind the avatar. */}
       <Stack.Screen name="settings" />
-      <Stack.Screen name="notifications" />
       <Stack.Screen name="how" />
       <Stack.Screen name="privacy" />
       <Stack.Screen

@@ -1,4 +1,5 @@
-// Notifications: which alerts Barkley gives, and the one button that forgets everything.
+// Alert settings: which alerts Barkley gives, how he checks, and the one button that forgets everything.
+// Reached from the gear on the Alerts tab, which is the one place these settings live (DESIGN-PRINCIPLES 3).
 import { View } from 'react-native'
 
 import {
@@ -22,34 +23,32 @@ function deleteLocalData(): void {
   for (const token of getWatchlist()) removeFromWatchlist(token.mint)
 }
 
-export function NotificationsScreen() {
+export function AlertSettingsScreen() {
   const prefs = useBarkPrefs()
 
   return (
-    <ProfilePage caption="What Barkley barks about" title="Notifications">
-      <View style={{ gap: space.md }}>
-        <SectionHead label="Alerts" />
-        <Rows dividerInset={0}>
-          <SwitchRow
-            label="New tokens in my wallet"
-            note="Something landed that you did not buy"
-            onChange={(next) => setBarkPrefs({ newTokens: next })}
-            value={prefs.newTokens}
-          />
-          <SwitchRow
-            label="Rug alerts"
-            note="The money in the trading pool drops fast"
-            onChange={(next) => setBarkPrefs({ rugAlerts: next })}
-            value={prefs.rugAlerts}
-          />
-          <SwitchRow
-            label="Verdict changes"
-            note="A token you own or starred moves to another risk level"
-            onChange={(next) => setBarkPrefs({ verdictChanges: next })}
-            value={prefs.verdictChanges}
-          />
-        </Rows>
-      </View>
+    <ProfilePage title="Alert settings">
+      {/* No head over the switches: the title already says what they are (DESIGN-PRINCIPLES 4). */}
+      <Rows dividerInset={0}>
+        <SwitchRow
+          label="New tokens in my wallet"
+          note="Something landed that you did not buy"
+          onChange={(next) => setBarkPrefs({ newTokens: next })}
+          value={prefs.newTokens}
+        />
+        <SwitchRow
+          label="Rug alerts"
+          note="The money in the trading pool drops fast"
+          onChange={(next) => setBarkPrefs({ rugAlerts: next })}
+          value={prefs.rugAlerts}
+        />
+        <SwitchRow
+          label="Verdict changes"
+          note="A token you own or starred moves to another risk level"
+          onChange={(next) => setBarkPrefs({ verdictChanges: next })}
+          value={prefs.verdictChanges}
+        />
+      </Rows>
 
       <View style={{ gap: space.md }}>
         <SectionHead label="How this works" />
@@ -59,20 +58,20 @@ export function NotificationsScreen() {
           last time.
         </AppText>
         <AppText color={color.muted} variant="caption">
-          Alerts appear here in Barks; phone notifications come with the next update.
+          Alerts show up in the Alerts tab. Phone notifications come with the next update.
         </AppText>
       </View>
 
       <View style={{ gap: space.md }}>
         <SectionHead label="Your data" />
         <AppText variant="body">
-          Recent checks, your favorites, the Barks inbox and these settings live on this phone only.
+          Recent checks, your favorites, your alerts and these settings live on this phone only.
         </AppText>
         <DangerAction
           confirmLabel="Delete everything"
           label="Delete my local data"
           onConfirm={deleteLocalData}
-          question="This clears your favorites, recent checks and every bark on this phone. It cannot be undone."
+          question="This clears your favorites, recent checks and every alert on this phone. It cannot be undone."
         />
       </View>
     </ProfilePage>

@@ -48,6 +48,14 @@ async function resolveMintLimit(): Promise<number> {
   return MINT_LIMITS[cachedPlan]
 }
 
+/**
+ * The cap the next check will use, for the "Watching N tokens" line. The demo cap until a check has
+ * learned the plan: it is the smaller of the two, so the line never promises more than is watched.
+ */
+export function currentMintLimit(): number {
+  return cachedPlan ? MINT_LIMITS[cachedPlan] : MINT_LIMITS.demo
+}
+
 let inFlight: Promise<BarksCheckResult> | null = null
 
 /**

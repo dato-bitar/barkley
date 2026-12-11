@@ -17,7 +17,7 @@ export type DockTab = { activeIcon: IconName; icon: IconName; label: string }
 export const DOCK_TABS: Record<string, DockTab> = {
   '(check)': { activeIcon: 'searchFill', icon: 'search', label: 'Check' },
   wallet: { activeIcon: 'walletFill', icon: 'wallet', label: 'Wallet' },
-  barks: { activeIcon: 'bell', icon: 'bell', label: 'Barks' },
+  barks: { activeIcon: 'bell', icon: 'bell', label: 'Alerts' },
 }
 
 export function Dock({

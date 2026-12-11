@@ -31,6 +31,8 @@ ICONS = {
     # Switch wallet: two arrows pointing opposite ways, never the circular refresh arrow.
     'switch': ('arrows-left-right', 'bold'),
     'high': ('warning-octagon', 'bold'), 'mid': ('warning', 'bold'), 'low': ('check-circle', 'bold'), 'unknown': ('question', 'bold'),
+    # The badge on an alert row (a token landed in the wallet) and the card that says notifications are off.
+    'plus': ('plus', 'bold'), 'bellSlash': ('bell-slash', 'bold'),
     # The link pills of a token: its own accounts, and Solscan where you look the token up yourself.
     'xLogo': ('x-logo', 'bold'), 'telegram': ('telegram-logo', 'bold'),
 }

@@ -24,6 +24,13 @@ export const color = {
   lowInk: '#1D5E33',
   unkTint: '#E8E6E0',
   unkInk: '#5F5C55',
+  /**
+   * The filled badge on an alert row: dark enough to carry a white glyph, so the sign reads at 20px
+   * (alerts_list.py). The amber is darker than `dataMid`, which white would disappear on.
+   */
+  badgeHigh: '#C8321F',
+  badgeMid: '#B7791F',
+  badgeLow: '#2E8B4E',
   /** Data bars only (radar distribution), always with sign and number. */
   dataHigh: '#C8321F',
   dataMid: '#E2A72E',

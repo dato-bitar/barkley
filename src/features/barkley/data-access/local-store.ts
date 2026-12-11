@@ -139,6 +139,13 @@ function parseInbox(raw: unknown): InboxBark[] {
     .slice(0, MAX_INBOX)
 }
 
+/** Ids the Alerts tab has already put on screen. Capped like the inbox they come from. */
+function parseSeen(raw: unknown): string[] {
+  return asArray(raw)
+    .filter((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+    .slice(0, MAX_INBOX)
+}
+
 function parseBarksState(raw: unknown): BarksState {
   const record = isRecord(raw) ? raw : {}
   return {
@@ -152,6 +159,7 @@ const watchlistStore = createStoredValue<WatchedToken[]>('barkley:watchlist', pa
 const flagsStore = createStoredValue<AppFlags>('barkley:flags', parseFlags)
 const prefsStore = createStoredValue<BarkPrefs>('barkley:prefs', parsePrefs)
 const inboxStore = createStoredValue<InboxBark[]>('barkley:barks:inbox', parseInbox)
+const seenStore = createStoredValue<string[]>('barkley:barks:seen', parseSeen)
 const barksStateStore = createStoredValue<BarksState>('barkley:barks:state', parseBarksState)
 
 // --- pure list operations (no storage access, easy to test) ---
@@ -230,10 +238,28 @@ export const getBarksInbox = (): InboxBark[] => inboxStore.get()
 export const addBarksToInbox = (barks: readonly Bark[]): void => inboxStore.update((list) => mergeInbox(list, barks))
 export const markBarkRead = (id: string): void =>
   inboxStore.update((list) => list.map((item) => (item.id === id ? { ...item, read: true } : item)))
-export const markAllBarksRead = (): void => inboxStore.update((list) => list.map((item) => ({ ...item, read: true })))
-export const clearBarksInbox = (): void => inboxStore.set([])
+export const clearBarksInbox = (): void => {
+  inboxStore.set([])
+  seenStore.set([])
+}
 export const useBarksInbox = (): InboxBark[] => useStoredValue(inboxStore)
-export const useUnreadBarkCount = (): number => useStoredValue(inboxStore).filter((item) => !item.read).length
+
+/**
+ * The dot on the dock counts barks the Alerts tab has not shown yet, not every unread one: opening the tab
+ * answers the dot, while each row keeps its own unread mark until it is opened.
+ */
+export function markBarksSeen(ids: readonly string[]): void {
+  const current = seenStore.get()
+  if (current.length === ids.length && current.every((id, at) => id === ids[at])) return
+  // The inbox ids replace the list instead of growing it, so ids that fell out of the inbox leave with them.
+  seenStore.set([...ids].slice(0, MAX_INBOX))
+}
+
+export function useUnseenBarkCount(): number {
+  const inbox = useStoredValue(inboxStore)
+  const seen = new Set(useStoredValue(seenStore))
+  return inbox.filter((item) => !item.read && !seen.has(item.id)).length
+}
 
 // --- barks snapshot ---
 

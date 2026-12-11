@@ -1,12 +1,12 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
 import { MAX_HOLDINGS, useWalletHoldings } from '@/features/barkley/data-access/use-wallet-holdings'
-import { BarksScreen } from '@/features/barkley/screens/barks-screen'
+import { AlertsScreen } from '@/features/barkley/screens/alerts-screen'
 
-export default function Barks() {
-  // Barks is a tab root now. The tokens you hold are checked for changes, not only your favorites.
+export default function Alerts() {
+  // Alerts is a tab root. The tokens you hold are watched too, not only your favorites.
   const { account } = useMobileWallet()
   const holdings = useWalletHoldings(account?.address ?? null)
   const walletMints = (holdings.data?.items ?? []).slice(0, MAX_HOLDINGS).map((holding) => holding.mint)
-  return <BarksScreen showBack={false} walletMints={walletMints} />
+  return <AlertsScreen walletLoading={!!account && holdings.isPending} walletMints={walletMints} />
 }

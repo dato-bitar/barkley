@@ -175,3 +175,21 @@ Vorlage:
 - Notizen: Reine Textänderung in `proxy/src/risk/signals.ts` (`gtScoreSignal`), keine Feldänderung. Die App zeigt
   den Satz unverändert an und trennt ihn nur am ersten Punkt (`findingText` in `src/features/barkley/util/report-view.ts`).
   Erster Satz = Befund, Rest = Bedeutung — neue Sätze bitte in dieser Form halten.
+
+## M. Richtung einer Warnung als eigenes Feld (`direction`)
+
+- Status: offen
+- Für welche Seite / welchen Zweck: Tab „Alerts“ (Liste). Am Token-Logo sitzt ein kleines Zeichen, das sagt, was
+  passiert ist: roter Pfeil nach unten (Rug-Alarm, Urteil schlechter), grüner Pfeil nach oben („looks better now“),
+  Plus in der Farbe des Urteils (neuer Token in der Wallet). Dazu muss die App wissen, **in welche Richtung** sich
+  ein `verdict_change` bewegt hat und **auf welcher Stufe** er gelandet ist.
+- Welche Daten genau (Felder): zwei neue Felder in `Bark`
+  - `direction: 'worse' | 'better' | 'new'`
+  - `risk: 'low' | 'medium' | 'high' | null` — die Stufe, die jetzt gilt (bei `rug_alert` gern `high`)
+- Wie oft wird abgefragt: mit jeder Antwort von `POST /v1/barks`, keine zusätzliche Anfrage.
+- Notizen: Heute liest die App beides aus der `id` (`verdict_change:<mint>:medium>high`, `new_token:<mint>:high`,
+  `proxy/src/barks-rules.ts` → `makeBark`). In `API.md` ist die Form der `id` aber nur für `rug_alert` dokumentiert und
+  sonst als „aus der Zustandsänderung gebildet“ beschrieben — also kein zugesagtes Format. Darum prüft
+  `barkBadge` (`src/features/barkley/util/alerts-view.ts`) die `id` streng und zeigt ein neutrales Zeichen, wenn sie
+  nicht genau passt: keine erfundene Richtung. Mit `direction` + `risk` fällt das Lesen der `id` weg, und die `id`
+  bleibt reine Deduplizierung. Die App bleibt ohne die Felder funktionsfähig (neutrales Zeichen).

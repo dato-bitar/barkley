@@ -21,10 +21,11 @@ export function ProfileScreen() {
     <ProfilePage back title="Settings">
       <View style={{ gap: space.md }}>
         <Rows dividerInset={0}>
+          {/* The alert settings belong to the Alerts tab; this row is only a second door to them. */}
           <Row
-            onPress={() => go('/notifications')}
+            onPress={() => go('/barks/settings')}
             subtitle="What Barkley barks about"
-            title="Notifications"
+            title="Alerts"
             trailing={<Chevron />}
           />
           <Row

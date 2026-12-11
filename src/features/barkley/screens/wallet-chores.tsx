@@ -16,10 +16,11 @@ const CHORE_HEIGHT = 92
 /** The light red of a real danger. The theme's soft red, so no screen invents a colour. */
 const DANGER_BACKGROUND = color.highSoft
 
-function ChoreRow({
+/** One card, one thing to do. The Alerts tab borrows it for "Notifications are off" (alerts_states.py). */
+export function ChoreRow({
   background,
   button,
-  height,
+  height = CHORE_HEIGHT,
   icon,
   iconTint,
   note,
@@ -27,7 +28,7 @@ function ChoreRow({
 }: {
   background: string
   button: { danger?: boolean; label: string; loading?: boolean; onPress: () => void }
-  height: number
+  height?: number
   icon: IconName
   iconTint: string
   note: string

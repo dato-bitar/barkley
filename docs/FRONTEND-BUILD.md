@@ -52,7 +52,7 @@ Diese Datei ist der Arbeitsstand. Nach jedem Schritt Häkchen setzen; eine neue 
 - [ ] Wallet: nicht verbunden (Connect = SIWS, oder Adresse/.skr, Sample wallet); verbunden: Bühne in Farbe des schlimmsten
       Urteils, Kennzahlen, Clean up & protect, Umschalter High/Medium/Low, Zeilen; „preliminary“ bei impersonationChecked=false
 - [ ] Profile: Wallet-Karte (.skr, Seeker verified, SOL), Barkley's log, Settings (Notifications, Network, Clipboard), About
-- [ ] Welcome (einmalig), How Barkley checks, Privacy, Barks-Inbox, Notifications-Einstellungen
+- [ ] Welcome (einmalig), How Barkley checks, Privacy  (Alerts-Liste + Alert settings: fertig, siehe unten)
 - [ ] Leere/Fehler/Lade-Zustände überall (Barkley im Kreis / sniff)
 
 - [x] Startseite neu (10.12., gemeinsam entworfen, Artefakt https://claude.ai/artifact/R7YeJNXXXFjv8SMhTvZkjC): Blau mit
@@ -61,7 +61,13 @@ Diese Datei ist der Arbeitsstand. Nach jedem Schritt Häkchen setzen; eine neue 
       Spalten Favorites/Recently checked | New on Solana; Fußzeile „Powered by CoinGecko API“ (Link). Recently checked beim Tippen ins Feld.
       Dateien: `check-screen.tsx`, `home-hero.tsx`, `home-wallet.tsx`, `home-columns.tsx`, `util/home-view.ts` (+Test)
 - [x] Seitenleiste (`side-drawer.tsx`): du + Adresse kopieren, Favorites, Settings, How Barkley checks, Privacy, Konten, Use another wallet, Sign out
-- [x] Tabs jetzt Check · Wallet · Barks (Punkt bei Ungelesenem); Profile = „Settings“ aus der Seitenleiste; Route `/favorites`
+- [x] Tabs jetzt Check · Wallet · Alerts (Punkt, solange der Tab das Neue noch nicht gezeigt hat; Route bleibt `/barks`);
+      Profile = „Settings“ aus der Seitenleiste; Route `/favorites`
+- [x] Alerts (dritter Tab, früher „Barks“) neu gebaut — 11.12.: kein Titel, Avatar-Zeile mit Zahnrad → `/barks/settings`
+      („Alert settings“), Liste nach Tagen (Today, Yesterday, „Dec 8“) mit Badge am Logo, Ziehen prüft (kein „Check now“,
+      kein „Mark all read“), Zustände „All quiet.“ / „Nothing to watch yet.“ / „Notifications are off“.
+      Dateien: `alerts-screen.tsx`, `alerts-list.tsx`, `alert-settings-screen.tsx`, `util/alerts-view.ts` (+Test),
+      `data-access/token-faces.ts`, `data-access/push-permission.ts`
 - [x] Barkley in 3D: 6 Posen (`assets/barkley/3d/`, `ui/barkley.tsx`, `ui/barkley-art.ts`), Hero `assets/barkley/hero-ready.png`; Vektor-Barkley entfernt
 - [x] „Watching“ heißt überall Favorites (Stern); Code-Namen `watchlist` bleiben
 - [ ] Bericht und Wallet Schritt für Schritt mit dem Nutzer durchgehen
