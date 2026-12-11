@@ -9,15 +9,25 @@ import { AppState } from 'react-native'
 import { barkTokenRoute } from '@/features/barkley/util/barks-view'
 
 import { checkAndNotify, scheduleBackgroundChecks } from './barks-task'
-import { getBarksState, markBarkRead, setWatchedOwner, useWatchlist } from './local-store'
+import {
+  getAlertsAsked,
+  getBarksState,
+  markBarkRead,
+  setAlertsAsked,
+  setWatchedOwner,
+  useWatchlist,
+  useWelcomeSeen,
+} from './local-store'
 import { alertFromNotification, notificationsSupported, prepareNotifications } from './notify'
 
 /** A check younger than this is fresh enough when the app comes back to the front. */
 const FRESH_MS = 5 * 60_000
 
 async function askOnce(): Promise<void> {
+  if (getAlertsAsked()) return
   const current = await Notifications.getPermissionsAsync()
   if (String(current.status) !== 'undetermined') return
+  setAlertsAsked()
   await prepareNotifications()
   await Notifications.requestPermissionsAsync()
 }
@@ -32,6 +42,7 @@ export function BarksWatcher() {
   const { account, store } = useMobileWallet()
   const address = account?.address ?? null
   const watchCount = useWatchlist().length
+  const welcomeSeen = useWelcomeSeen()
 
   // The wallet comes from the stored authorization, never from `account` alone: right after launch
   // `account` is still empty, and a check without the wallet would make every token look new next time.
@@ -64,7 +75,8 @@ export function BarksWatcher() {
 
   // Android 13 and later start without the permission. Barkley asks once, at the moment there is
   // something to guard (a wallet or a favorite); after a "no" only the card on the Alerts tab offers it.
-  const guarding = !!address || watchCount > 0
+  // During the first launch the onboarding asks in its own words, and a "Not now" there counts as asked.
+  const guarding = welcomeSeen && (!!address || watchCount > 0)
   useEffect(() => {
     if (!notificationsSupported || !guarding) return
     void askOnce().catch(() => undefined)

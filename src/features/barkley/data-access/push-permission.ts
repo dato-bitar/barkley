@@ -15,18 +15,40 @@ export interface PushPermissionState {
   status: PushPermission
 }
 
+/** The permission right now, for a decision that cannot wait for the hook's next render. */
+export async function readPushPermission(): Promise<PushPermission> {
+  if (!notificationsSupported) return 'unknown'
+  try {
+    return (await Notifications.getPermissionsAsync()).granted ? 'granted' : 'denied'
+  } catch {
+    return 'unknown'
+  }
+}
+
+/**
+ * Android's dialogue, or the app's settings once Android no longer asks. Answers whether alerts may show now;
+ * coming back from the settings is read again by `usePushPermission`.
+ */
+export async function requestPushPermission(): Promise<boolean> {
+  if (!notificationsSupported) return false
+  // Android shows the dialogue only once a channel exists.
+  await prepareNotifications()
+  const current = await Notifications.getPermissionsAsync()
+  if (current.granted) return true
+  if (!current.canAskAgain) {
+    await Linking.openSettings()
+    return false
+  }
+  return (await Notifications.requestPermissionsAsync()).granted
+}
+
 export function usePushPermission(): PushPermissionState {
   const [status, setStatus] = useState<PushPermission>('unknown')
-  const [canAsk, setCanAsk] = useState(true)
 
   // An unreadable permission stays "unknown", so the card that offers to switch it on stays away.
   const read = useCallback(() => {
-    const apply = (result: Notifications.NotificationPermissionsStatus) => {
-      setStatus(result.granted ? 'granted' : 'denied')
-      setCanAsk(result.canAskAgain)
-    }
     return Notifications.getPermissionsAsync()
-      .then(apply)
+      .then((result) => setStatus(result.granted ? 'granted' : 'denied'))
       .catch(() => undefined)
   }, [])
 
@@ -41,15 +63,8 @@ export function usePushPermission(): PushPermissionState {
 
   const request = useCallback(() => {
     if (status === 'unknown') return
-    if (!canAsk) {
-      void Linking.openSettings()
-      return
-    }
-    // Android shows the dialogue only once a channel exists.
-    void prepareNotifications()
-      .then(() => Notifications.requestPermissionsAsync())
-      .then(read, () => undefined)
-  }, [canAsk, read, status])
+    void requestPushPermission().then(read, () => undefined)
+  }, [read, status])
 
   return { request, status }
 }

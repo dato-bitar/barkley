@@ -225,7 +225,7 @@ describe('cardLines', () => {
   })
   it('counts all of them when nothing smells off', () => {
     expect(cardLines('low', 5, 5)).toEqual({ big: 'All 5', small: 'tokens look fine' })
-    expect(cardLines('low', 1, 1)).toEqual({ big: 'All 1', small: 'token looks fine' })
+    expect(cardLines('low', 1, 1)).toEqual({ big: '1', small: 'token, and it looks fine' })
   })
 })
 

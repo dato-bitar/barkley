@@ -18,12 +18,12 @@ const UNDER_TITLE = 20
 const FADE_FROM = 0.52
 const FADE_TO = 0.78
 
-/** Barkley fades into the blue towards the title, so the title stays readable in front of him. */
-function Hero() {
+/** Barkley fades into the blue towards the title, so the title stays readable in front of him. The welcome uses him too. */
+export function HeroDog({ size = HERO_SIZE, top = HERO_TOP }: { size?: number; top?: number }) {
   return (
-    <View pointerEvents="none" style={styles.hero}>
-      <Image accessibilityIgnoresInvertColors source={HERO} style={styles.heroImage} />
-      <Svg height={HERO_SIZE} style={StyleSheet.absoluteFill} width={HERO_SIZE}>
+    <View pointerEvents="none" style={[styles.hero, { height: size, marginLeft: -size / 2, top, width: size }]}>
+      <Image accessibilityIgnoresInvertColors source={HERO} style={{ height: size, width: size }} />
+      <Svg height={size} style={StyleSheet.absoluteFill} width={size}>
         <Defs>
           <LinearGradient id="heroFade" x1="0" x2="0" y1="0" y2="1">
             <Stop offset={FADE_FROM} stopColor={color.brand} stopOpacity={0} />
@@ -31,7 +31,7 @@ function Hero() {
             <Stop offset={1} stopColor={color.brand} stopOpacity={0.8} />
           </LinearGradient>
         </Defs>
-        <Rect fill="url(#heroFade)" height={HERO_SIZE} width={HERO_SIZE} x={0} y={0} />
+        <Rect fill="url(#heroFade)" height={size} width={size} x={0} y={0} />
       </Svg>
     </View>
   )
@@ -41,7 +41,7 @@ export function HomeHero({ onOpenDrawer }: { onOpenDrawer: () => void }) {
   return (
     <Stage background={color.brand} bottomPad={UNDER_TITLE + radius.xl} left={<AccountButton onPress={onOpenDrawer} />}>
       <View style={styles.body}>
-        <Hero />
+        <HeroDog />
         <AppText style={styles.title} variant="title">
           What should I sniff?
         </AppText>
@@ -52,14 +52,6 @@ export function HomeHero({ onOpenDrawer }: { onOpenDrawer: () => void }) {
 
 const styles = StyleSheet.create({
   body: { alignItems: 'center', paddingTop: ABOVE_TITLE },
-  hero: {
-    height: HERO_SIZE,
-    left: '50%',
-    marginLeft: -HERO_SIZE / 2,
-    position: 'absolute',
-    top: HERO_TOP,
-    width: HERO_SIZE,
-  },
-  heroImage: { height: HERO_SIZE, width: HERO_SIZE },
+  hero: { left: '50%', position: 'absolute' },
   title: { textAlign: 'center' },
 })

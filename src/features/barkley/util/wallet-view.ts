@@ -116,7 +116,9 @@ export function cardLines(level: RiskLevel, count: number, total: number): { big
   if (level === 'medium') {
     return { big: `${count} of ${total}`, small: one ? 'token needs a closer look' : 'tokens need a closer look' }
   }
-  return { big: `All ${total}`, small: total === 1 ? 'token looks fine' : 'tokens look fine' }
+  // "All 1" reads wrong: a single token is simply the one you hold.
+  if (total === 1) return { big: '1', small: 'token, and it looks fine' }
+  return { big: `All ${total}`, small: 'tokens look fine' }
 }
 
 /** What closing this many token accounts pays back, when nobody priced them for us. */

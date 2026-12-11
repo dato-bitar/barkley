@@ -43,12 +43,15 @@ export function walletHeadline({
   // A token without data is never "fine": Barkley simply does not know it (wallet-summary: never claim safe).
   if (low === 0) return { big: null, text: `Barkley has no data on your ${total === 1 ? 'token' : tokens} yet` }
   if (unknown > 0) return { big: null, text: `${low} of your ${tokens} look fine, ${unknown} have no data` }
-  return { big: null, text: `All ${total} of your ${total === 1 ? 'token looks' : 'tokens look'} fine` }
+  if (total === 1) return { big: null, text: 'Your one token looks fine' }
+  return { big: null, text: `All ${total} of your tokens look fine` }
 }
 
 export interface HomeWallet {
   counts: { high: number; low: number; medium: number; unknown: number }
   headline: WalletHeadline
+  /** How many tokens were left out as airdrop junk. */
+  junk: number
   /** The tokens worth a warning: everything you hold except the junk. */
   watched: string[]
 }
@@ -66,6 +69,7 @@ export function homeWallet(tokens: readonly WalletToken[]): HomeWallet {
   return {
     counts,
     headline: walletHeadline({ ...counts, junk: junk.length, total }),
+    junk: junk.length,
     watched: [...real, ...unchecked].map((token) => token.mint),
   }
 }

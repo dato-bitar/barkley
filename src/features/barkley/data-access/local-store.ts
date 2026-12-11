@@ -47,6 +47,8 @@ export interface WatchedToken {
 }
 
 export interface AppFlags {
+  /** Barkley asked for alerts once (Android's dialogue, or the onboarding's question); he does not ask by himself again. */
+  alertsAsked: boolean
   welcomeSeen: boolean
 }
 
@@ -109,7 +111,7 @@ function parseWatchlist(raw: unknown): WatchedToken[] {
 
 function parseFlags(raw: unknown): AppFlags {
   const record = isRecord(raw) ? raw : {}
-  return { welcomeSeen: asBoolean(record.welcomeSeen) }
+  return { alertsAsked: asBoolean(record.alertsAsked), welcomeSeen: asBoolean(record.welcomeSeen) }
 }
 
 function parsePrefs(raw: unknown): BarkPrefs {
@@ -225,6 +227,8 @@ export const clearWatchedChange = (mint: string): void =>
 export const getWelcomeSeen = (): boolean => flagsStore.get().welcomeSeen
 export const setWelcomeSeen = (seen: boolean): void => flagsStore.update((flags) => ({ ...flags, welcomeSeen: seen }))
 export const useWelcomeSeen = (): boolean => useStoredValue(flagsStore).welcomeSeen
+export const getAlertsAsked = (): boolean => flagsStore.get().alertsAsked
+export const setAlertsAsked = (): void => flagsStore.update((flags) => ({ ...flags, alertsAsked: true }))
 
 // --- prefs ---
 

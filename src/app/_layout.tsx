@@ -2,9 +2,11 @@ import '../global.css'
 
 import { usePathname } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
+import { StyleSheet, View } from 'react-native'
 
 import { BarksWatcher } from '@/features/barkley/data-access/barks-watch'
-import { useUnseenBarkCount } from '@/features/barkley/data-access/local-store'
+import { useUnseenBarkCount, useWelcomeSeen } from '@/features/barkley/data-access/local-store'
+import { Onboarding } from '@/features/barkley/screens/onboarding'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import { color, font } from '@/features/ui/theme'
 
@@ -64,12 +66,29 @@ function Tabs() {
   )
 }
 
+function Shell() {
+  const welcomeSeen = useWelcomeSeen()
+  return (
+    <>
+      {/* While the welcome lies over the app, a screen reader does not wander into the page behind it. */}
+      <View importantForAccessibility={welcomeSeen ? 'auto' : 'no-hide-descendants'} style={styles.fill}>
+        <Tabs />
+      </View>
+      {/* After the tabs, so a tapped notification navigates once the navigator exists. */}
+      <BarksWatcher />
+      <Onboarding />
+    </>
+  )
+}
+
 export default function Layout() {
   return (
     <AppProviders>
-      <Tabs />
-      {/* After the tabs, so a tapped notification navigates once the navigator exists. */}
-      <BarksWatcher />
+      <Shell />
     </AppProviders>
   )
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+})

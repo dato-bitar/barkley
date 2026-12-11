@@ -148,7 +148,7 @@ function Guard({
                   <WalletTokenRows onOpen={(mint) => router.push(`/wallet/token/${mint}` as Href)} tokens={listed} />
                 ) : null}
                 <Button
-                  label={`See all ${real.length} ${real.length === 1 ? 'token' : 'tokens'}`}
+                  label={real.length === 1 ? 'See your token' : `See all ${real.length} tokens`}
                   onPress={() => router.push(`/wallet/tokens?owner=${owner}` as Href)}
                   variant="text"
                 />

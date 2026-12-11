@@ -147,13 +147,14 @@ function token(mint: string, risk: RiskLevel | null, valueUsd: number | null): W
 describe('homeWallet', () => {
   it('leaves airdrop junk out of the sentence, as the wallet page does', () => {
     const tokens = [token('a', 'low', 120), token('b', 'high', 0.01), token('c', null, null), token('d', 'high', null)]
-    expect(homeWallet(tokens).headline).toEqual({ big: null, text: 'All 1 of your token looks fine' })
+    expect(homeWallet(tokens).headline).toEqual({ big: null, text: 'Your one token looks fine' })
   })
 
   it('still counts a High risk token that holds real money', () => {
     const summary = homeWallet([token('a', 'high', 50), token('b', 'low', 10), token('c', 'high', 0.2)])
     expect(summary.headline).toEqual({ big: '1', text: 'of your 2 tokens is High risk' })
     expect(summary.counts).toEqual({ high: 1, low: 1, medium: 0, unknown: 0 })
+    expect(summary.junk).toBe(1)
   })
 
   it('says so when the wallet holds nothing but junk', () => {
