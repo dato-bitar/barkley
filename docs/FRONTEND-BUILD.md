@@ -93,7 +93,7 @@ Diese Datei ist der Arbeitsstand. Nach jedem Schritt Häkchen setzen; eine neue 
 | Nr. | Thema | Wo | Status |
 |---|---|---|---|
 | 1 | Mainnet als Standard | sofort | ✅ 10.12. |
-| 2 | Suche: volume24hUsd, listedOnCoinGecko, copycat | Phase B/C | Daten ✅ 10.12., UI offen |
+| 2 | Suche: volume24hUsd, listedOnCoinGecko, copycat | Phase B/C | Daten ✅ 10.12., UI ✅ (Chips „Possible copycat“ und „Listed“) |
 | 3 | Produktions-Server in .env | sofort | ✅ 10.12. |
 | 4 | impersonationChecked, Radar skipped/503, sichere Links | Phase B/C | Daten ✅ 10.12., UI offen |
 | 5 | Barks lite | Phase B/D | Logik ✅ 10.12., Notifications offen |
