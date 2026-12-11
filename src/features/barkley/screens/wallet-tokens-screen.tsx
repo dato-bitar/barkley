@@ -11,6 +11,7 @@ import { useTokenReports } from '@/features/barkley/data-access/use-barkley-quer
 import { MAX_HOLDINGS, useWalletHoldings } from '@/features/barkley/data-access/use-wallet-holdings'
 import { CoinGeckoCredit } from '@/features/barkley/ui/coingecko-credit'
 import { GroupHead } from '@/features/barkley/ui/group-head'
+import { shortAddress } from '@/features/barkley/ui/risk-style'
 import { WalletTokenRows } from '@/features/barkley/screens/wallet-verdict'
 import { splitWallet, tokenCountText, usdExact, walletTokens } from '@/features/barkley/util/wallet-view'
 import { AppText, EmptyState, ErrorState, GlassButton, SkeletonSection } from '@/features/ui'
@@ -21,7 +22,8 @@ const LEVELS: readonly RiskLevel[] = ['high', 'medium', 'low']
 /** The dot colours: the same three the radar's bars use, so a level looks the same everywhere. */
 const DOT: Record<RiskLevel, string> = { high: color.dataHigh, low: color.dataLow, medium: color.dataMid }
 
-export function WalletTokensScreen({ owner }: { owner: Address | null }) {
+/** `own` is false for a wallet you are only looking at (the sample, a scanned or pasted address). */
+export function WalletTokensScreen({ own, owner }: { own: boolean; owner: Address | null }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const holdings = useWalletHoldings(owner)
@@ -45,11 +47,13 @@ export function WalletTokensScreen({ owner }: { owner: Address | null }) {
           <GlassButton icon="back" label="Back" onPress={() => router.back()} surface />
         </View>
         <View style={styles.title}>
-          <AppText variant="title">Your tokens</AppText>
+          <AppText variant="title">{own ? 'Your tokens' : 'This wallet'}</AppText>
           {/* The count only once it is true: a "0 tokens" while loading would be a wrong answer. */}
           {loading || error || !owner ? null : (
             <AppText color={color.muted} variant="caption">
-              {`${tokenCountText(real.length)} worth ${usdExact(worth)}`}
+              {own
+                ? `${tokenCountText(real.length)} worth ${usdExact(worth)}`
+                : `${shortAddress(owner)} holds ${tokenCountText(real.length)} worth ${usdExact(worth)}`}
             </AppText>
           )}
         </View>

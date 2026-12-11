@@ -153,17 +153,21 @@ export function tokenAmountText(amount: number): string {
 
 /**
  * The line under a token's name: why Barkley judged it so, as a sentence ("Only $340 in its trading pools").
+ * Risky tokens name their worst check; a Low risk token names its best one.
  * The check's name ("Liquidity") is not a reason, so the detail is used, never the label.
  */
 export function tokenReasonText(item: BatchItem): string {
   const report = item.report
   if (!report) return 'No data'
   const signals = report.signals ?? []
-  const worst =
-    signals.find((signal) => signal.status === 'bad' && signal.critical) ??
-    signals.find((signal) => signal.status === 'bad') ??
-    signals.find((signal) => signal.status === 'warn')
-  return (worst ? firstSentence(worst.detail) : null) ?? firstSentence(report.headline) ?? 'No red flags'
+  // Under "Low risk" a warning reads like a contradiction, so the line says what speaks for the token.
+  const reason =
+    report.risk === 'low'
+      ? signals.find((signal) => signal.status === 'good')
+      : (signals.find((signal) => signal.status === 'bad' && signal.critical) ??
+        signals.find((signal) => signal.status === 'bad') ??
+        signals.find((signal) => signal.status === 'warn'))
+  return (reason ? firstSentence(reason.detail) : null) ?? firstSentence(report.headline) ?? 'No red flags'
 }
 
 /** "Up to 1,000,000 by 7xKX…9fQa" — what a delegate may take, and who it is. */

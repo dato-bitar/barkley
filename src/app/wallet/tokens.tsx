@@ -18,5 +18,6 @@ export default function WalletTokens() {
   // The wallet on screen, which can be the sample wallet; without a param it is your own.
   const { account } = useMobileWallet()
   const { owner } = useLocalSearchParams<{ owner?: string | string[] }>()
-  return <WalletTokensScreen owner={toAddress(owner) ?? account?.address ?? null} />
+  const target = toAddress(owner) ?? account?.address ?? null
+  return <WalletTokensScreen own={!target || target === account?.address} owner={target} />
 }

@@ -271,10 +271,10 @@ describe('tokenReasonText', () => {
     weight: 1,
   })
 
-  const withSignals = (signals: Signal[], headline = 'Something about it.') => ({
+  const withSignals = (signals: Signal[], headline = 'Something about it.', risk: RiskLevel = 'high') => ({
     error: null,
     mint: 'm',
-    report: { ...report('high', 1), headline, signals },
+    report: { ...report(risk, 1), headline, signals },
   })
 
   it('says the first sentence of the worst check, never its name', () => {
@@ -295,6 +295,17 @@ describe('tokenReasonText', () => {
     expect(tokenReasonText(withSignals([signal('warn', 'Barely any trading.')]))).toBe('Barely any trading')
     expect(tokenReasonText(withSignals([signal('good', 'All fine.')], 'Ten wallets own 78%.'))).toBe(
       'Ten wallets own 78%',
+    )
+  })
+
+  it('under Low risk, says what speaks for the token, not a warning', () => {
+    const signals = [
+      signal('warn', 'The issuer can create new tokens.'),
+      signal('good', '$675,770 in its trading pools.'),
+    ]
+    expect(tokenReasonText(withSignals(signals, 'Nothing smells off.', 'low'))).toBe('$675,770 in its trading pools')
+    expect(tokenReasonText(withSignals([signal('warn', 'A warning.')], 'Nothing smells off.', 'low'))).toBe(
+      'Nothing smells off',
     )
   })
 

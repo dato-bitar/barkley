@@ -1,13 +1,14 @@
 // A token's own page, all on the off-white paper: who it is, the verdict, why, the market, the links.
 // One rule for every gap: 32 between two blocks, 12 inside one, measured by what you see.
 import { type Query, useIsFetching, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'expo-router'
+import { type Href, Redirect, useRouter } from 'expo-router'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { BarkleyApiError, type RiskReport } from '@/features/barkley/data-access/barkley-api'
 import { addRecentCheck, clearWatchedChange, updateWatched } from '@/features/barkley/data-access/local-store'
+import { useAddressKind } from '@/features/barkley/data-access/use-address-kind'
 import { useTokenReport } from '@/features/barkley/data-access/use-barkley-queries'
 import { LINKS_HEAD_SLACK, LinksBlock } from '@/features/barkley/screens/report-links'
 import { MARKET_HEAD_SLACK, MarketBlock, useMarketLoading } from '@/features/barkley/screens/report-market'
@@ -108,6 +109,9 @@ function ReportLoading({ top }: { top: number }) {
 export function ReportScreen({ mint }: { mint: string | undefined }) {
   const address = mint && isTokenAddress(mint) ? mint : null
   const query = useTokenReport(address)
+  // CoinGecko knows no token here: a pasted wallet looks exactly like this, so ask the chain before saying so.
+  const unknown = query.error instanceof BarkleyApiError && query.error.status === 404
+  const kind = useAddressKind(address, unknown)
   const marketLoading = useMarketLoading(query.data)
   // Pulling down refreshes what this page shows (report, holders, the chart on screen) and waits for all of it.
   const ofThisToken = (item: Query) => item.queryKey[0] === 'barkley' && item.queryKey.includes(address)
@@ -136,7 +140,8 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
       </Middle>
     )
   }
-  if (query.isPending || (!settled && marketLoading)) {
+  if (unknown && kind.data === 'wallet') return <Redirect href={`/wallet/tokens?owner=${address}` as Href} />
+  if (query.isPending || (!settled && marketLoading) || (unknown && kind.isPending)) {
     return (
       <View style={styles.page}>
         <ReportLoading top={contentTop} />
@@ -146,7 +151,7 @@ export function ReportScreen({ mint }: { mint: string | undefined }) {
       </View>
     )
   }
-  if (query.error instanceof BarkleyApiError && query.error.status === 404) {
+  if (unknown) {
     return (
       <Middle>
         <EmptyState
