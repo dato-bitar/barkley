@@ -15,7 +15,7 @@ import {
 import { type CleanupResult, useCleanupWallet } from '@/features/barkley/data-access/use-wallet-actions'
 import { GroupHead } from '@/features/barkley/ui/group-head'
 import { shortAddress } from '@/features/barkley/ui/risk-style'
-import { isWalletCancelled } from '@/features/barkley/util/wallet-errors'
+import { isWalletCancelled, walletActionErrorText } from '@/features/barkley/util/wallet-errors'
 import {
   burnLineText,
   cleanupPlanText,
@@ -162,7 +162,10 @@ function CleanupBody({ junk, onDone, owner, wallet }: CleanupProps) {
   const plan = cleanupPlan(wallet, { burnMints, closeEmpty }, owner)
   const symbolOf = (mint: string) =>
     junk.find((token) => token.mint === mint)?.item.report?.symbol ?? shortAddress(mint)
-  const error = cleanup.error && !isWalletCancelled(cleanup.error) ? formatError(cleanup.error) : null
+  const error =
+    cleanup.error && !isWalletCancelled(cleanup.error)
+      ? (walletActionErrorText(cleanup.error) ?? formatError(cleanup.error))
+      : null
 
   const run = () => cleanup.mutate(plan, { onSuccess: onDone })
 

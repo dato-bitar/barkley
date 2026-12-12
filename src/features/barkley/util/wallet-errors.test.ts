@@ -4,6 +4,7 @@ import {
   isSignInUnsupported,
   isWalletCancelled,
   isWalletMissing,
+  walletActionErrorText,
   walletConnectErrorText,
 } from '@/features/barkley/util/wallet-errors'
 
@@ -39,6 +40,24 @@ describe('isSignInUnsupported', () => {
   it('spots the wallet that authorized but never signed', () => {
     expect(isSignInUnsupported(new Error('Sign in result not retrieved.'))).toBe(true)
     expect(isSignInUnsupported(coded('ERROR_ASSOCIATION_CANCELLED'))).toBe(false)
+  })
+})
+
+describe('walletActionErrorText', () => {
+  it('turns a wallet that never answered into a sentence', () => {
+    expect(
+      walletActionErrorText(
+        new Error('java.util.concurrent.TimeoutException: Timed out waiting for response with id=2'),
+      ),
+    ).toBe('Your wallet did not answer in time. Open it and try again.')
+  })
+  it('never shows a raw wallet exception', () => {
+    expect(walletActionErrorText(new Error('java.lang.IllegalStateException: bad state'))).toBe(
+      'Your wallet sent back an error. Try again.',
+    )
+  })
+  it("leaves Barkley's own sentences to the caller", () => {
+    expect(walletActionErrorText(new Error('The network would reject this step.'))).toBeNull()
   })
 })
 

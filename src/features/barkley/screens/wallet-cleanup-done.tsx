@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { CleanupResult } from '@/features/barkley/data-access/use-wallet-actions'
-import { isWalletCancelled } from '@/features/barkley/util/wallet-errors'
+import { isWalletCancelled, walletActionErrorText } from '@/features/barkley/util/wallet-errors'
 import { cleanupDoneText, cleanupSkippedText, solBackDoneText } from '@/features/barkley/util/wallet-view'
 import { AppText, Barkley, Button, Tap } from '@/features/ui'
 import { color, space } from '@/features/ui/theme'
@@ -18,7 +18,7 @@ const DOG_HEIGHT = 230
 /** What stopped the rest, in one sentence. Closing the wallet early is a choice, not an error. */
 function failureText(failure: unknown): string {
   if (isWalletCancelled(failure)) return 'You closed the wallet before the rest. The rest was not changed.'
-  return formatError(failure)
+  return walletActionErrorText(failure) ?? formatError(failure)
 }
 
 export function WalletCleanupDone({

@@ -27,6 +27,21 @@ export function isWalletMissing(error: unknown): boolean {
   return errorMessage(error).toLowerCase().includes('no wallet')
 }
 
+const TIMEOUT_TEXT = ['timeoutexception', 'timed out']
+const RAW_WALLET_TEXT = /java\.|exception|jsonrpc/
+
+/**
+ * A sign request that went wrong inside the wallet. A wallet that never answered, or any raw exception it
+ * threw, becomes one sentence; null leaves Barkley's own sentences (a failed simulation) to the caller.
+ */
+export function walletActionErrorText(error: unknown): string | null {
+  const message = errorMessage(error).toLowerCase()
+  if (TIMEOUT_TEXT.some((part) => message.includes(part)))
+    return 'Your wallet did not answer in time. Open it and try again.'
+  if (RAW_WALLET_TEXT.test(message)) return 'Your wallet sent back an error. Try again.'
+  return null
+}
+
 /** One friendly sentence for the user, whatever the wallet threw. */
 export function walletConnectErrorText(error: unknown): string {
   if (isWalletCancelled(error)) return 'You closed the wallet before it was done. Nothing was signed.'

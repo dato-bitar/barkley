@@ -6,7 +6,7 @@ import { useState } from 'react'
 import type { TokenApproval } from '@/features/barkley/data-access/holdings'
 import { useRevokeApprovals } from '@/features/barkley/data-access/use-wallet-actions'
 import { shortAddress } from '@/features/barkley/ui/risk-style'
-import { isWalletCancelled } from '@/features/barkley/util/wallet-errors'
+import { isWalletCancelled, walletActionErrorText } from '@/features/barkley/util/wallet-errors'
 import { delegateText, revokeSkippedText } from '@/features/barkley/util/wallet-view'
 import {
   AppText,
@@ -49,12 +49,12 @@ function RevokeBody({ approvals, onClose, onDone, owner, symbolOf }: RevokeProps
     ? [
         `${partly.revoked} of ${selected.length} revoked.`,
         partly.skipped > 0 ? revokeSkippedText(partly.skipped) : null,
-        partly.failure !== null ? formatError(partly.failure) : null,
+        partly.failure !== null ? (walletActionErrorText(partly.failure) ?? formatError(partly.failure)) : null,
       ]
         .filter((part) => part !== null)
         .join(' ')
     : revoke.error && !isWalletCancelled(revoke.error)
-      ? formatError(revoke.error)
+      ? (walletActionErrorText(revoke.error) ?? formatError(revoke.error))
       : null
 
   const run = () =>

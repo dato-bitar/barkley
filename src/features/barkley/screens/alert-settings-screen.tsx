@@ -51,14 +51,14 @@ export function AlertSettingsScreen() {
       </Rows>
 
       <Group head="How this works">
-        {/* Honest words: there is no background task yet, so this says only what the app really does. */}
+        {/* What barks-task.ts really does: Android runs the check about every 15 minutes, often later. */}
         <View style={styles.text}>
           <AppText variant="body">
-            Barkley checks the tokens you hold and the ones you starred when you open the Alerts tab, and again whenever
-            you pull the list down.
+            Barkley checks the tokens you hold and the ones you starred, also while the app is closed. Android runs the
+            check about every 15 minutes, sometimes later.
           </AppText>
           <AppText color={color.muted} variant="caption">
-            Alerts show up in the Alerts tab. Phone notifications come with the next update.
+            Every alert shows up in the Alerts tab, and on your phone when notifications are on.
           </AppText>
         </View>
       </Group>
