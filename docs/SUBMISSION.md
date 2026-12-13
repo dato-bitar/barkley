@@ -62,10 +62,9 @@ Barkley is a native Android app for Solana Mobile (Expo / React Native, built fr
 
 - Mobile Wallet Adapter: connect any wallet and Sign in with Solana (a free signature that proves the wallet is yours, no transaction)
 - Onchain reads: the wallet scan lists every SPL and Token-2022 token you hold and rates each one; mint and freeze authorities are read straight from the mint account via Solana RPC when CoinGecko has no data
-- Seeker: shows your .skr domain and a "Seeker verified" badge for the Seeker Genesis Token
-[- Barks: Barkley warns you when a token in your wallet changes for the worse (verdict drops, liquidity crashes, a risky airdrop lands)  ← nur wenn in der App eingebaut (FRONTEND-REQUESTS #5)]
-[- Clean up & protect: …  ← nur wenn in der finalen APK]
-[- Share to Barkley: send a token link from any app straight into a check  ← nur wenn gebaut]
+- Transactions: revoke token approvals, burn airdrop junk and close empty accounts to get their rent back in SOL. Works for SPL Token and Token-2022. Each transaction is simulated on mainnet first and explained in plain words before your wallet signs it
+- Alerts: Barkley checks your favorites and your connected wallet in the background and sends a notification when a token turns risky
+- Seeker: shows your .skr domain as your name
 ```
 
 ## 5. X handles
@@ -91,9 +90,9 @@ What we had to work around:
 
 | Feld | Wert |
 |---|---|
-| GitHub | `https://github.com/dato-bitar/[repo]` |
+| GitHub | `https://github.com/dato-bitar/barkley` |
 | Demo-Video | `[YouTube-/Loom-Link]` |
-| APK | `https://github.com/dato-bitar/[repo]/releases/latest` |
+| APK | `https://github.com/dato-bitar/barkley/releases/latest` |
 | Live-API (optional erwähnen) | `https://barkley-proxy.dato-persoenlich.workers.dev/v1/health` |
 
 ---
