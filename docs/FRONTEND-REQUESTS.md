@@ -6,7 +6,7 @@ Die Frontend-Session setzt den Status auf ✅, wenn erledigt. Gegenrichtung: `AP
 ---
 
 ## 14. Wallet-Seite: K2 ist live
-- Status: ✅ erledigt (10.12., `656d9e2`) — Revoke aus `approvals[]`, Clean up nur `closable`, exakte Rent, Simulation vor dem Signieren, SOL im Gesamtwert, kein direkter `getTokenAccountsByOwner` mehr. Signieren auf dem Handy noch ungetestet.
+- Status: ✅ erledigt (10.12., `b93e468`) — Revoke aus `approvals[]`, Clean up nur `closable`, exakte Rent, Simulation vor dem Signieren, SOL im Gesamtwert, kein direkter `getTokenAccountsByOwner` mehr. Signieren auf dem Handy noch ungetestet.
 - Alle Felder aus K2 kommen jetzt mit `GET /v1/holdings` (siehe API.md). Damit kann die App den direkten
   `getTokenAccountsByOwner`-Aufruf für Revoke/Clean up streichen.
 - **Revoke:** direkt `approvals[]` nehmen — jedes Konto mit Freigabe einzeln, mit `tokenAccount` **und
