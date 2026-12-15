@@ -52,7 +52,7 @@ CoinGecko API is Barkley's nose. Every verdict is built from CoinGecko onchain d
 - New and trending pools: the Radar shows brand-new launches with a verdict (most of them smell bad)
 - Top holders and holder history (Analyst plan): who owns the supply and whether holders are leaving
 
-We calibrated the rules against live tokens and learned to read the data critically: pools paired with made-up tokens report billions of fake liquidity, dead pools keep stale reserves after a rug, and copycats reuse famous names. Barkley only counts traded pools against SOL/USDC/USDT, caps each pool by its real volume, and flags tokens that copy the name of a CoinGecko-listed token. Every screen says "Data by CoinGecko API" and links back to the source.
+We calibrated the rules against live tokens and learned to read the data critically: pools paired with made-up tokens report billions of fake liquidity, dead pools keep stale reserves after a rug, and copycats reuse famous names. Barkley only counts traded pools against SOL/USDC/USDT, caps each pool by its real volume, and flags tokens that copy the name of a CoinGecko-listed token. Every screen with token data says "Data by CoinGecko API" and links back to the source.
 ```
 
 ## 4. How does your project use Solana?
