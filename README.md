@@ -6,6 +6,8 @@ it and tells you in plain language what smells bad. Powered by CoinGecko onchain
 Built for the **Long Tail Hackathon** (Superteam × CoinGecko), track **Seeker Mobile Apps**. Native Android app
 (Expo / React Native, from the official Solana Mobile template) plus a small Cloudflare Worker backend.
 
+**[Watch the demo (2:15)](https://youtu.be/pPfDfLd-iCg)** and **[download the APK](https://github.com/dato-bitar/barkley/releases/latest)**.
+
 <p>
   <img src="docs/screenshots/welcome.png" width="200" alt="Welcome: Hi, I'm Barkley" />
   <img src="docs/screenshots/copycat.png" width="200" alt="A fake Bonk: High risk, not the real Bonk" />
@@ -32,7 +34,7 @@ Built for the **Long Tail Hackathon** (Superteam × CoinGecko), track **Seeker M
 
 ## Try it
 
-1. Download the APK from **Releases** and install it on an Android phone or emulator.
+1. Download the APK from **[Releases](https://github.com/dato-bitar/barkley/releases/latest)** and install it on an Android phone or emulator.
 2. Open **Check** and try these (live-verified):
 
    | Token               | Address                                        | Barkley says                                |
