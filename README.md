@@ -61,7 +61,7 @@ Every verdict comes from CoinGecko onchain data for Solana, turned into eleven p
 
 We calibrated the rules against ~60 live tokens and learned to read the data critically: pools paired with made-up
 tokens report billions of fake liquidity, dead pools keep stale reserves after a rug, copycats reuse famous names.
-Details: [`proxy/README.md`](proxy/README.md). Every screen with token data shows **"Data by CoinGecko API"**.
+Details: [`proxy/README.md`](proxy/README.md). Every screen with token data shows **"Powered by CoinGecko API"**.
 
 ## How Solana is used
 
